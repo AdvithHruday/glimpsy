@@ -32,7 +32,7 @@ export function pop(el) {
 }
 
 /** Lightweight canvas confetti. */
-export function confetti({ count = 120, colors = ['#ffb300', '#00bfa5', '#ffffff', '#2f6fe0', '#e23b3b'], y = 0.35 } = {}) {
+export function confetti({ count = 120, colors = ['#ffb703', '#22c55e', '#2f7dff', '#ff6b5e', '#a855f7', '#ff8a3d'], y = 0.35 } = {}) {
   if (reduceMotion()) return;
   const c = document.createElement('canvas');
   c.className = 'confetti';

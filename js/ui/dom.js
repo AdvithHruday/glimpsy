@@ -72,15 +72,19 @@ export const ICON = {
   flicker: I('<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/><path d="M7 9v2M17 13v2"/>'),
   kim: I('<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="8" cy="12" r="1.5"/><rect x="12" y="10" width="5" height="4" rx="1"/><path d="M3 7l3-3h12l3 3"/>'),
   glimpse: I('<path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><circle cx="12" cy="12" r="4"/>'),
-  star: `<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="#ffb300" stroke="#151a2e" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
-  flame: `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ff8a2a" stroke="#151a2e" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13c1.5 1.5 2.5 2.5 2.5 4a2.5 2.5 0 01-5 0c0-1 .6-2 2.5-4z" fill="#ffd24a"/></svg>`,
+  star: `<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="#ffc21a" stroke="#e48f00" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+  flame: `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ff8a2a" stroke="#e2641b" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13c1.5 1.5 2.5 2.5 2.5 4a2.5 2.5 0 01-5 0c0-1 .6-2 2.5-4z" fill="#ffd24a"/></svg>`,
   snow: I('<path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1L19.1 4.9"/>'),
+  home: I('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
+  replay: I('<path d="M3 12a9 9 0 109-9 9.5 9.5 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/>'),
+  check: I('<path d="M5 12.5l4.5 4.5L19 7"/>', 'stroke-width="3.2"'),
+  cross: I('<path d="M7 7l10 10M17 7L7 17"/>', 'stroke-width="3.2"'),
+  sun: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#ffb703" stroke="#e48f00" stroke-width="1.5"/><g stroke="#ffb703" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>`,
+  bolt: `<svg viewBox="0 0 24 24"><path d="M13.5 2L4 13.5h7L9.5 22 20 9.5h-7z" fill="#ffb703" stroke="#e48f00" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  map: I('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'),
+  user: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
 };
 
-export function navBar(active) {
-  const b = (id, label, icon) => `<button data-act="nav" data-to="${id}" class="${active === id ? 'on' : ''}">${icon}<span>${label}</span></button>`;
-  return `<nav class="nav">${b('hq', 'Base', ICON.hq)}${b('campaign', 'Campaign', ICON.map)}${b('record', 'Record', ICON.medal)}</nav>`;
-}
 
 export function starsHtml(n, max = 3, size = 14) {
   return Array.from({ length: max }, (_, i) => `<span style="opacity:${i < n ? 1 : 0.2};display:inline-block;width:${size}px;height:${size}px">${ICON.star}</span>`).join('');

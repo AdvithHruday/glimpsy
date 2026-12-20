@@ -5,11 +5,11 @@ import { makeRng } from '../core/rng.js';
 import { typesIn, themeVocabulary, confusableWith, cellOf } from './scene.js';
 
 export const SKILLS = {
-  memory:     { name: 'Recall',     icon: '◎', blurb: 'How much of a scene you can bring back on your own.' },
-  detail:     { name: 'Detail',     icon: '◇', blurb: 'Colours, numbers, counts — the small facts.' },
-  spatial:    { name: 'Spatial',    icon: '⌖', blurb: 'Where things were, and in what layout.' },
-  change:     { name: 'Change',     icon: '⟲', blurb: 'Spotting what is different between two looks.' },
-  discipline: { name: 'Discipline', icon: '⊘', blurb: 'Not "seeing" things that were never there.' },
+  memory:     { name: 'Memory',     icon: '🧠', blurb: 'How much of a picture you remember.' },
+  detail:     { name: 'Detail',     icon: '🔍', blurb: 'Colours, numbers and counts.' },
+  spatial:    { name: 'Where',      icon: '📍', blurb: 'Where things were.' },
+  change:     { name: 'Change',     icon: '✨', blurb: 'Spotting what is different.' },
+  discipline: { name: 'Not fooled', icon: '🛡️', blurb: 'Not "seeing" things that were never there.' },
 };
 
 const CAT_WORDS = {
@@ -69,7 +69,7 @@ function pickLure(rng, scene, exclude = new Set()) {
   const banned = new Set(exclude);
   for (const id of present) { banned.add(id); confusableWith(id).forEach((x) => banned.add(x)); }
   let pool = themeVocabulary(scene.theme).filter((o) => !banned.has(o.id));
-  if (pool.length < 2) pool = OBJECT_LIST.filter((o) => !banned.has(o.id));
+  if (pool.length < 2) pool = OBJECT_LIST.filter((o) => !banned.has(o.id) && o.themes.length);
   return pool.length ? rng.pick(pool) : null;
 }
 
@@ -83,6 +83,8 @@ export function buildQuestions(scene, opts = {}) {
   const rng = makeRng('q:' + (opts.seed ?? scene.seed));
   const types = typesIn(scene);
   const focus = opts.focus || new Set();
+  const avoid = new Set(opts.avoid || []); // ids already shown as decoys (e.g. picture-recall grid) — never reuse as lures
+  const lure = (ex = new Set()) => { const l = pickLure(rng, scene, new Set([...avoid, ...ex])); if (l) avoid.add(l.id); return l; };
   const usedTargets = new Map(); // id -> times used as a target
   const qs = [];
   const prefer = (list) => {
@@ -116,7 +118,9 @@ export function buildQuestions(scene, opts = {}) {
       if (catChoices.length) {
         const [cat, k] = rng.pick(catChoices);
         usedTargets.set('cat:' + cat, 1);
-        return { kind: 'count', skill: 'detail', prompt: `How many ${CAT_WORDS[cat][1]} were in the scene in total?`,
+        // picture: one example from that group in the scene (e.g. a person for "how many people")
+        const ex = scene.items.find((it) => OBJECTS[it.id].category === cat);
+        return { kind: 'count', skill: 'detail', prompt: `How many ${CAT_WORDS[cat][1]} in total?`, icon: ex.id, iconColor: ex.color,
           options: numberOptions(rng, k, 1), answer: k };
       }
       return null;
@@ -146,15 +150,14 @@ export function buildQuestions(scene, opts = {}) {
           const t = c[0]; usedTargets.set('p:' + t.id, 1); use(t.id);
           const o = OBJECTS[t.id];
           return { kind: 'presence', skill: 'discipline', target: t.id, present: true,
-            prompt: `Was there ${aOne(o)} in the scene?`, icon: null,
+            prompt: 'Was this in the picture?', icon: t.id, iconColor: t.items[0].color,
             options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }], answer: 'yes' };
         }
       }
-      const lure = pickLure(rng, scene, new Set([...usedTargets.keys()].filter((k) => k.startsWith('l:')).map((k) => k.slice(2))));
-      if (!lure) return null;
-      usedTargets.set('l:' + lure.id, 1);
-      return { kind: 'presence', skill: 'discipline', target: lure.id, present: false,
-        prompt: `Was there ${aOne(lure)} in the scene?`, icon: null,
+      const lu = lure();
+      if (!lu) return null;
+      return { kind: 'presence', skill: 'discipline', target: lu.id, present: false,
+        prompt: 'Was this in the picture?', icon: lu.id, iconColor: lu.colorable ? rng.pick(lu.colors) : undefined,
         options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }], answer: 'no' };
     },
     which: () => {
@@ -162,18 +165,33 @@ export function buildQuestions(scene, opts = {}) {
       if (types.length < 3 || usedTargets.has('which')) return null;
       usedTargets.set('which', 1);
       const present = rng.sample(types, 3).map((t) => t.id);
-      const lure = pickLure(rng, scene);
-      if (!lure) return null;
+      const lw = lure();
+      if (!lw) return null;
       const colorFor = (id) => { const t = types.find((x) => x.id === id); return t ? t.items[0].color : undefined; };
-      const opts2 = rng.shuffle([...present, lure.id]).map((id) => ({ value: id, label: cap(OBJECTS[id].label), icon: id, iconColor: colorFor(id) || (OBJECTS[id].colorable ? rng.pick(OBJECTS[id].colors) : undefined) }));
-      return { kind: 'which', skill: 'memory', prompt: 'Which of these was NOT in the scene?', options: opts2, answer: lure.id };
+      const opts2 = rng.shuffle([...present, lw.id]).map((id) => ({ value: id, label: cap(OBJECTS[id].label), icon: id, iconColor: colorFor(id) || (OBJECTS[id].colorable ? rng.pick(OBJECTS[id].colors) : undefined) }));
+      return { kind: 'which', skill: 'memory', prompt: 'Which one was NOT there?', options: opts2, answer: lw.id };
+    },
+    spot: () => {
+      // "Which one did you see?" — 1 present + 2 absent pictures. The gentlest question: pure recognition.
+      const c = prefer(types.filter((t) => !usedTargets.has('s:' + t.id)));
+      if (!c.length) return null;
+      const t = c[0]; usedTargets.set('s:' + t.id, 1); use(t.id);
+      const a = lure(), b = a && lure(new Set([a.id]));
+      if (!a || !b) return null;
+      const col = (o) => (o.colorable ? rng.pick(o.colors) : undefined);
+      const options = rng.shuffle([
+        { value: t.id, label: cap(OBJECTS[t.id].label), icon: t.id, iconColor: t.items[0].color },
+        { value: a.id, label: cap(a.label), icon: a.id, iconColor: col(a) },
+        { value: b.id, label: cap(b.label), icon: b.id, iconColor: col(b) },
+      ]);
+      return { kind: 'spot', skill: 'memory', target: t.id, prompt: 'Which one did you see?', options, answer: t.id };
     },
     locate: () => {
       const c = prefer(types.filter((t) => t.n === 1 && cellOf(t.items[0]) !== null && !usedTargets.has('g:' + t.id)));
       if (!c.length) return null;
       const t = c[0]; usedTargets.set('g:' + t.id, 1); use(t.id);
       const o = OBJECTS[t.id];
-      return { kind: 'locate', skill: 'spatial', target: t.id, prompt: `Where ${be(o)} ${the(o)}? Tap the area.`, icon: t.id,
+      return { kind: 'locate', skill: 'spatial', target: t.id, prompt: `Where ${be(o)} ${the(o)}?`, icon: t.id,
         options: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((v) => ({ value: v, label: String(v + 1) })), answer: cellOf(t.items[0]) };
     },
     leftOf: () => {
@@ -190,7 +208,7 @@ export function buildQuestions(scene, opts = {}) {
       usedTargets.set('lr:' + a.id + b.id, 1);
       const askLeft = rng.chance(0.5);
       const ans = askLeft ? (aLeft ? a.id : b.id) : (aLeft ? b.id : a.id);
-      return { kind: 'leftOf', skill: 'spatial', prompt: `Which was further ${askLeft ? 'LEFT' : 'RIGHT'}?`,
+      return { kind: 'leftOf', skill: 'spatial', prompt: `Which was further ${askLeft ? "left" : "right"}?`,
         options: rng.shuffle([a.id, b.id]).map((id) => ({ value: id, label: cap(OBJECTS[id].label), icon: id, iconColor: types.find((t) => t.id === id).items[0].color })),
         answer: ans };
     },
@@ -200,9 +218,18 @@ export function buildQuestions(scene, opts = {}) {
   const plan = [];
   for (const [k, v] of Object.entries(mix)) for (let i = 0; i < v; i++) plan.push(k);
   // fill order: planned kinds, then fallbacks until we have n
-  const fallbacks = ['color', 'presence', 'locate', 'leftOf', 'count', 'number', 'presence', 'color', 'locate', 'presence'];
+  const fallbacks = opts.fallbacks || ['color', 'presence', 'locate', 'leftOf', 'count', 'number', 'presence', 'color', 'locate', 'presence'];
   for (const k of plan) { if (qs.length >= n) break; const q = makers[k](); if (q) qs.push(q); }
   let g = 0;
-  while (qs.length < n && g < 60) { const q = makers[fallbacks[g % fallbacks.length]](); if (q) qs.push(q); g++; }
+  const lastResort = ['spot', 'presence', 'color', 'count', 'locate', 'which', 'leftOf', 'number'];
+  while (qs.length < n && g < 60) { const k = g < 40 ? fallbacks[g % fallbacks.length] : lastResort[g % lastResort.length]; const q = makers[k](); if (q) qs.push(q); g++; }
   return rng.shuffle(qs).map((q, i) => ({ ...q, n: i + 1 }));
+}
+
+/** k believable decoys for a scene (theme objects that are absent and not confusable with anything present). */
+export function pickLures(scene, k, seed = scene.seed) {
+  const rng = makeRng('lures:' + seed);
+  const out = [];
+  for (let i = 0; i < k; i++) { const l = pickLure(rng, scene, new Set(out)); if (!l) break; out.push(l.id); }
+  return out;
 }

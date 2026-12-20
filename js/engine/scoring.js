@@ -75,11 +75,11 @@ export function scoreEvaluation(rounds) {
 
 /** Training-plan: weakest skills first, mapped to the drill that trains them. */
 export const DRILL_FOR_SKILL = {
-  memory: { drill: 'kim', why: 'Kim’s Game builds the habit of logging every object.' },
-  detail: { drill: 'glimpse', why: 'Recon Glimpse asks about colours, numbers and counts.' },
+  memory: { drill: 'kim', why: 'What\'s gone? trains you to log every object.' },
+  detail: { drill: 'glimpse', why: 'Quick play asks about colours, numbers and counts.' },
   spatial: { drill: 'radar', why: 'Radar trains where-things-were memory.' },
   change: { drill: 'flicker', why: 'Flicker trains you to catch what is different.' },
-  discipline: { drill: 'glimpse', why: 'Trick questions train you to report only what you saw.' },
+  discipline: { drill: 'glimpse', why: 'Trick pictures train you to say yes only to what you saw.' },
 };
 export function trainingPlan(skills) {
   return Object.entries(skills).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([skill, v]) => ({ skill, value: v, ...DRILL_FOR_SKILL[skill] }));

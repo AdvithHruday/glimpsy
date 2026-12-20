@@ -139,7 +139,7 @@ export const OBJECTS_CORE = [
     },
   },
   {
-    id: 'jet', label: 'fighter jet', plural: 'fighter jets', synonyms: ['jet', 'fighter', 'plane', 'aircraft', 'warplane', 'airplane'],
+    id: 'jet', label: 'jet plane', plural: 'jet planes', synonyms: ['jet', 'plane', 'aircraft', 'airplane', 'aeroplane'],
     category: 'aircraft', colorable: false,
     w: 170, h: 70, place: ['sky', 'ground'],
     themes: ['airbase'],

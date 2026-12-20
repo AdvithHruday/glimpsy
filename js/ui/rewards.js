@@ -1,13 +1,13 @@
-// XP, streaks, medals and the shared debrief pieces.
+// Progress bookkeeping after every run, and the few celebrations worth interrupting for.
 import { P, update, markActive } from '../core/store.js';
 import { MEDALS, rankFor } from '../data/progression.js';
 import * as M from '../data/missions.js';
 import { sfx } from '../core/audio.js';
-import { confetti, toast, haptic, later } from '../core/fx.js';
+import { toast, haptic, later } from '../core/fx.js';
 import { esc } from './dom.js';
 
 /**
- * Apply the result of any run. ctx: { xp, correct, total, perfect, recallHits, recallIntrusions, trickTotal, trickCorrect }
+ * Apply the result of any run. ctx: { xp, correct, total, recallHits, recallIntrusions, trickTotal, trickCorrect }
  * Returns { xpGained, rankBefore, rankAfter, rankUp, streakEvents, newMedals }
  */
 export function applyRun(ctx) {
@@ -38,27 +38,22 @@ export function checkMedals(ctx = null) {
   return got;
 }
 
-/** Celebrate rank-ups, streaks, medals after the debrief renders. */
+/** Streak and badge toasts, only once the player has met those systems (no early noise). */
 export function celebrate(res) {
-  let delay = 400;
-  if (res.streakEvents.includes('extended') || res.streakEvents.includes('started')) {
-    later(() => toast(`🔥 Streak: <b>${P().streak.count} day${P().streak.count > 1 ? 's' : ''}</b>`), delay); delay += 900;
+  const p = P();
+  let delay = 900;
+  if (M.isUnlocked(p, 'daily') && (res.streakEvents.includes('extended') || res.streakEvents.includes('started'))) {
+    later(() => toast(`🔥 ${p.streak.count}-day streak`), delay); delay += 1100;
   }
-  if (res.streakEvents.includes('frozen')) { later(() => toast('🧊 A streak freeze saved your streak.'), delay); delay += 900; }
-  if (res.streakEvents.includes('freeze-earned')) { later(() => toast('🧊 You earned a streak freeze.'), delay); delay += 900; }
-  for (const m of res.newMedals) {
-    later(() => { sfx.star(2); haptic('success'); toast(`<div class="medal-pop"><span class="mi">${m.icon}</span><div><b>Medal: ${esc(m.name)}</b><br><small>${esc(m.desc)}</small></div></div>`, { ms: 3200 }); }, delay);
-    delay += 1300;
-  }
-  if (res.rankUp) {
-    later(() => { sfx.levelup(); confetti({ count: 160 }); toast(`⬆️ Promoted to <b class="gold">${esc(res.rankAfter.name)}</b>`, { ms: 3200 }); }, delay);
+  if (res.streakEvents.includes('frozen')) { later(() => toast('🧊 A freeze saved your streak'), delay); delay += 1100; }
+  if (res.streakEvents.includes('freeze-earned')) { later(() => toast('🧊 +1 streak freeze'), delay); delay += 1100; }
+  if (M.levelsDone(p) >= 10) {
+    for (const m of res.newMedals.slice(0, 2)) {
+      later(() => { sfx.star(2); haptic('success'); toast(`<div class="medal-pop"><span class="mi">${m.icon}</span><div>New badge<br><b>${esc(m.name)}</b></div></div>`, { ms: 2800 }); }, delay);
+      delay += 1400;
+    }
   }
 }
 
-export function xpBlock(res) {
-  const r = res.rankAfter;
-  return `<div class="card mt16"><div class="row"><div class="grow"><div class="eyebrow">Rank</div><div class="display" style="font-size:20px">${esc(r.name)}</div></div>
-    <div class="display gold" style="font-size:26px">+<span id="xpgain">0</span> XP</div></div>
-    <div class="xpbar"><i id="xpfill" style="width:${Math.round(res.rankBefore.index === r.index ? res.rankBefore.pct * 100 : 0)}%"></i></div>
-    <p class="note mt8">${r.next ? `${r.toNext.toLocaleString()} XP to ${esc(r.next.name)}` : 'Highest rank reached.'}</p></div>`;
-}
+/** Kept so older call sites compile; XP is no longer shown. */
+export function xpBlock() { return ''; }

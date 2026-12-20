@@ -1,10 +1,10 @@
 // Single place for name, version and tuning constants.
 export const APP = {
-  name: 'EYES ON',
-  short: 'EYES ON',
+  name: 'ApexEye',
+  short: 'ApexEye',
   tagline: 'You get 10 seconds.',
   studio: 'TOP GUN PRODUCTIONS',
-  version: '1.0.1',
+  version: '2.0.0',
   url: 'https://advithhruday.github.io/eyes-on/',
 };
 

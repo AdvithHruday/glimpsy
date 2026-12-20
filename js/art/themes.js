@@ -1,4 +1,4 @@
-// Backdrops for EYES ON. 600x800 portrait. Flat layered vector, muted tones, soft outlines,
+// Backdrops for ApexEye. 600x800 portrait. Flat layered vector, muted tones, soft outlines,
 // so the saturated ink-outlined object stickers pop. No ids/defs/gradients/text.
 import { shade } from './palette.js';
 
@@ -262,35 +262,35 @@ function drawCamp(rng) {
 
 /* ------------------------------------------------------------------ safehouse */
 function drawSafehouse(rng) {
-  const hue = pick(['#445268', '#3f5560', '#4b4f66'], rng());
+  const hue = pick(['#cfe4f3', '#f2e2cc', '#d9ead2'], rng()); // sunny pastel walls (v2: no night room)
   let s = R(0, 0, 600, 660, hue);
   // wallpaper stripes + diamond motif (very subtle)
   for (let x = 0; x < 600; x += 40) s += R(x, 0, 20, 400, shade(hue, 0.07), 'opacity=".6"');
   for (let y = 30; y < 400; y += 44) for (let x = 20; x < 600; x += 40) s += P(`M${x} ${y - 5} L${x + 4} ${y} L${x} ${y + 5} L${x - 4} ${y} Z`, shade(hue, 0.18), 'opacity=".35"');
   // window (above the wall lane)
-  s += R(138, 22, 324, 182, '#242b3a', SOFT);
-  s += R(150, 34, 300, 156, '#1b2644');
-  s += bands(34, 190, ['#1b2848', '#1f2e52', '#27385c', '#34456a'], 150, 300);
-  s += E(396 + rng() * 30, 66, 16, 16, '#f4efcf', 'opacity=".85"');
-  s += E(404 + rng() * 30, 62, 14, 14, '#1f2e52', 'opacity=".0"');
+  s += R(138, 22, 324, 182, '#f7f4ee', SOFT);
+  s += R(150, 34, 300, 156, '#8fd0ff');
+  s += bands(34, 190, ['#86ccff', '#a0d8ff', '#bce4ff', '#d6efff'], 150, 300);
+  s += E(396 + rng() * 30, 70, 18, 18, '#ffd34d');
+  s += E(220 + rng() * 40, 72, 30, 10, '#ffffff', 'opacity=".9"');
   let x = 150;
   while (x < 450) {
     const w = 16 + rng() * 26, h = 30 + rng() * 80;
-    s += R(x, 190 - h, Math.min(w, 450 - x), h, '#2a3a60', 'opacity=".95"');
-    for (let k = 0; k < 7; k++) if (rng() > 0.45) s += R(x + 3 + rng() * (w - 8), 190 - h + 5 + rng() * (h - 12), 3, 4, '#f6d27a', 'opacity=".85"');
+    s += R(x, 190 - h, Math.min(w, 450 - x), h, pick(['#a9bfd6', '#b9cbe0', '#9fb6cf'], rng()), 'opacity=".95"');
+    for (let k = 0; k < 7; k++) if (rng() > 0.45) s += R(x + 3 + rng() * (w - 8), 190 - h + 5 + rng() * (h - 12), 3, 4, '#e8f3ff', 'opacity=".9"');
     x += w + 3;
   }
-  s += R(297, 34, 6, 156, '#242b3a');
-  s += R(150, 106, 300, 6, '#242b3a');
+  s += R(297, 34, 6, 156, '#f7f4ee');
+  s += R(150, 106, 300, 6, '#f7f4ee');
   s += R(150, 34, 300, 156, '#ffffff', 'opacity=".03"');
-  s += R(128, 198, 344, 12, '#3a4252', SOFT);
+  s += R(128, 198, 344, 12, '#e9e2d6', SOFT);
   // wainscot panelling
-  s += R(0, 396, 600, 244, '#343d4f');
-  s += R(0, 390, 600, 10, '#4a5468');
-  for (let px = 16; px < 600; px += 96) { s += R(px, 416, 80, 190, '#3a4458', SOFT); s += R(px + 8, 424, 64, 174, '#313a4b', 'opacity=".7"'); }
+  s += R(0, 396, 600, 244, '#f4ede2');
+  s += R(0, 390, 600, 10, '#ffffff');
+  for (let px = 16; px < 600; px += 96) { s += R(px, 416, 80, 190, '#efe6d8', SOFT); s += R(px + 8, 424, 64, 174, '#e8dccb', 'opacity=".7"'); }
   // baseboard + floor
-  s += R(0, 628, 600, 24, '#262c39');
-  s += R(0, 628, 600, 4, '#4a5468', 'opacity=".6"');
+  s += R(0, 628, 600, 24, '#d9cbb6');
+  s += R(0, 628, 600, 4, '#ffffff', 'opacity=".6"');
   s += R(0, 652, 600, 148, '#7a5c42');
   for (let i = -3; i <= 12; i++) {
     const c = i % 2 ? '#7f6045' : '#755840';
@@ -306,7 +306,7 @@ function drawSafehouse(rng) {
   s += R(0, 520, 600, 52, '#8f6e4b', SOFT);
   s += R(0, 520, 600, 6, '#b1906a', 'opacity=".7"');
   for (let k = 0; k < 5; k++) s += L(`M0 ${530 + k * 9} L600 ${531 + k * 9}`, '#4a3220', 2, 0.1);
-  s += R(0, 650, 600, 6, '#12151f', 'opacity=".25"');
+  s += R(0, 650, 600, 6, '#5a4632', 'opacity=".2"');
   return `<g>${s}</g>`;
 }
 
@@ -349,7 +349,7 @@ function drawKim(rng) {
 
 export const THEMES = [
   {
-    id: 'market', name: 'Bazaar Street', draw: drawMarket,
+    id: 'market', name: 'Market', draw: drawMarket,
     lanes: [
       { place: 'sky', y: 170, scale: 0.7, x0: 50, x1: 550 },
       { place: 'table', y: 470, scale: 0.85, x0: 50, x1: 550 },
@@ -358,7 +358,7 @@ export const THEMES = [
     ],
   },
   {
-    id: 'street', name: 'City Block', draw: drawStreet,
+    id: 'street', name: 'City', draw: drawStreet,
     lanes: [
       { place: 'sky', y: 160, scale: 0.7, x0: 50, x1: 550 },
       { place: 'ground', y: 560, scale: 0.85, x0: 20, x1: 580 },
@@ -366,7 +366,7 @@ export const THEMES = [
     ],
   },
   {
-    id: 'airbase', name: 'Flight Line', draw: drawAirbase,
+    id: 'airbase', name: 'Airport', draw: drawAirbase,
     lanes: [
       { place: 'sky', y: 150, scale: 0.7, x0: 50, x1: 550 },
       { place: 'sky', y: 300, scale: 0.62, x0: 100, x1: 550 },
@@ -375,7 +375,7 @@ export const THEMES = [
     ],
   },
   {
-    id: 'harbor', name: 'Harbour Docks', draw: drawHarbor,
+    id: 'harbor', name: 'Harbour', draw: drawHarbor,
     lanes: [
       { place: 'sky', y: 150, scale: 0.68, x0: 50, x1: 550 },
       { place: 'water', y: 430, scale: 0.8, x0: 40, x1: 560 },
@@ -384,7 +384,7 @@ export const THEMES = [
     ],
   },
   {
-    id: 'camp', name: 'Forward Camp', draw: drawCamp,
+    id: 'camp', name: 'Campsite', draw: drawCamp,
     lanes: [
       { place: 'sky', y: 150, scale: 0.68, x0: 80, x1: 520 },
       { place: 'ground', y: 560, scale: 0.8, x0: 60, x1: 540 },
@@ -392,7 +392,7 @@ export const THEMES = [
     ],
   },
   {
-    id: 'safehouse', name: 'Safehouse Office', draw: drawSafehouse,
+    id: 'safehouse', name: 'Desk', draw: drawSafehouse,
     lanes: [
       { place: 'wall', y: 330, scale: 1.0, x0: 40, x1: 560 },
       { place: 'table', y: 560, scale: 1.1, x0: 40, x1: 560 },
@@ -400,7 +400,7 @@ export const THEMES = [
     ],
   },
   {
-    id: 'kim', name: "Kim's Table", draw: drawKim,
+    id: 'kim', name: 'Table', draw: drawKim,
     lanes: [250, 400, 550, 700].map((y) => ({ place: 'tarp', y, scale: 1.3, x0: 70, x1: 530 })),
   },
 ];

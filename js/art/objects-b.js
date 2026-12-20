@@ -456,7 +456,7 @@ ${b}
   {
     id: 'sandbags', label: 'sandbag', plural: 'sandbags', synonyms: ['sand bags', 'sandbag wall'],
     category: 'structure', colorable: false, w: 140, h: 78, place: ['ground'],
-    themes: ['camp'],
+    themes: [], // retired from scenes in v2
     draw: () => {
       const bag = (x, y, alt) => `<rect x="${x}" y="${y}" width="33" height="24" rx="11" fill="${alt ? '#a8955c' : MAT.khaki}" ${S}/>
 <path d="M${x + 4} ${y + 17} Q${x + 16} ${y + 24} ${x + 29} ${y + 17}" fill="none" stroke="#8a7842" stroke-width="2.5" stroke-linecap="round"/>

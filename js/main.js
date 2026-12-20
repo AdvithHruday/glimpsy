@@ -1,21 +1,22 @@
 // Boot: routes, intro, deep links, service worker.
 import { routes, go, consumeSwallowedPop } from './ui/router.js';
 import { currentScreen } from './ui/dom.js';
-import { P } from './core/store.js';
+import { P, update } from './core/store.js';
+import { UNLOCKS, isUnlocked } from './data/missions.js';
 import { unlockAudio } from './core/audio.js';
 import { studioIntro, titleScreen, onboarding, hq, campaign, record } from './ui/hq.js';
-import { missionBrief, dailyIntro, quickRecon, challengeIntro, decodeChallenge } from './ui/modes.js';
+import { playLevel, dailyIntro, quickRecon, challengeIntro, decodeChallenge } from './ui/modes.js';
 import { flickerDrill, radarDrill, kimDrill } from './ui/drills.js';
 import { evaluationIntro } from './ui/evaluation.js';
 import { checkMedals } from './ui/rewards.js';
 
 Object.assign(routes, {
   title: titleScreen,
-  onboard: (step = 0) => onboarding(step),
-  hq: () => (P().onboarded ? hq() : onboarding(0)),
+  onboard: () => onboarding(),
+  hq,
   campaign,
   record,
-  mission: (i) => missionBrief(i),
+  mission: (i) => playLevel(i),
   daily: dailyIntro,
   evaluation: evaluationIntro,
   drill: (id) => ({ glimpse: quickRecon, flicker: flickerDrill, radar: radarDrill, kim: kimDrill }[id] || hq)(),
@@ -28,30 +29,29 @@ document.addEventListener('pointerdown', unlockAudio, { capture: true });
 // or step back a screen. On Base nothing is armed, so Back leaves the app as players expect.
 window.addEventListener('popstate', () => {
   if (consumeSwallowedPop()) return;
-  if (!P().onboarded) return;
   history.pushState({ eyes: 1 }, '');
   const openModal = document.querySelector('.modal-back');
   if (openModal) { const no = openModal.querySelector('[data-act="no"]'); if (no) no.click(); else openModal.remove(); return; }
   const scr = currentScreen();
   const btn = scr && (scr.querySelector('[data-act="quit"]') || scr.querySelector('[data-act="back"]') || scr.querySelector('[data-act="home"]'));
   if (btn) btn.click();
-  else if (document.querySelector('.nav')) go('hq');
+  else if (scr && !scr.dataset.calm && !scr.classList.contains('look')) go('hq');
   // otherwise (mid-glimpse or countdown) Back is ignored — the round lasts only seconds.
 });
 
 async function boot() {
+  // v2 has no onboarding: everyone lands on Home with one big Play button.
+  if (!P().onboarded) update((p) => { p.onboarded = true; });
+  // Features a player already has (e.g. from v1) never get a "New!" card; only future unlocks do.
+  if (!P().unlockSeen) update((p) => { p.unlockSeen = Object.fromEntries(UNLOCKS.filter((u) => isUnlocked(p, u.id)).map((u) => [u.id, true])); });
   checkMedals();
   const m = location.hash.match(/#c=([A-Za-z0-9+/_-]+)/);
   const challenge = m ? decodeChallenge(m[1]) : null;
   let seenIntro = false;
   try { seenIntro = !!sessionStorage.getItem('eyeson.intro'); sessionStorage.setItem('eyeson.intro', '1'); } catch { /* storage blocked: show the intro */ }
   if (!seenIntro) await studioIntro();
-  if (challenge) {
-    if (!P().callsign) { /* new player from a challenge link: play first, onboard after */ }
-    unlockAudio();
-    return challengeIntro(challenge);
-  }
-  titleScreen();
+  if (challenge) return challengeIntro(challenge);
+  go('hq');
 }
 
 boot().catch((e) => {
@@ -67,7 +67,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // A new version took over. Reload into it at a calm moment (title/Base), never mid-run.
   if (navigator.serviceWorker.controller) {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const calm = () => !document.querySelector('.modal-back') && (document.querySelector('.title-screen') || document.querySelector('.nav [data-to="hq"].on'));
+      const calm = () => !document.querySelector('.modal-back') && !!document.querySelector('.screen[data-calm]:not(.out)');
       if (calm()) { location.reload(); return; }
       const t = setInterval(() => { if (calm()) { clearInterval(t); location.reload(); } }, 1500);
     });

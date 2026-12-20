@@ -1,14 +1,14 @@
 {
-  "name": "EYES ON — Observation Training",
-  "short_name": "EYES ON",
+  "name": "ApexEye — Look, then remember",
+  "short_name": "ApexEye",
   "description": "You get 10 seconds. An observation and memory game by TOP GUN Productions.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a1130",
-  "theme_color": "#0a1130",
+  "background_color": "#dcefff",
+  "theme_color": "#dcefff",
   "categories": ["games", "education"],
   "icons": [
     { "src": "assets/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

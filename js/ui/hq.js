@@ -1,20 +1,20 @@
-// Studio intro, title, onboarding, Base (home), Campaign map, Service Record.
+// Studio intro, Home (one big Play button over the level path), World map and Me (profile + settings).
 import { APP } from '../config.js';
 import { P, update, liveStreak, playedToday, today, resetAll } from '../core/store.js';
-import { rankFor, MEDALS, LEVELS } from '../data/progression.js';
-import { MISSIONS, THEATERS, missionUnlocked, totalStars } from '../data/missions.js';
+import { MEDALS, titleFor } from '../data/progression.js';
+import { MISSIONS, WORLDS, missionUnlocked, totalStars, levelsDone, nextLevelIndex, isUnlocked, UNLOCKS } from '../data/missions.js';
 import { SKILLS } from '../engine/questions.js';
-import { generateScene, renderScene } from '../engine/scene.js';
+import { generateScene, renderScene, objectSVG, themeVocabulary } from '../engine/scene.js';
+import { makeRng } from '../core/rng.js';
 import { unlockAudio, sfx } from '../core/audio.js';
-import { haptic, sleep, toast, reduceMotion } from '../core/fx.js';
-import { mount, on, esc, $, ICON, navBar, el, modal, starsHtml } from './dom.js';
-import { dailySpec } from './modes.js';
-import { lastEval, evalDaysLeft, SKILL_COLORS, showReport } from './evaluation.js';
+import { toast, reduceMotion, later } from '../core/fx.js';
+import { mount, on, esc, $, ICON, el, modal } from './dom.js';
+import { mascot } from './mascot.js';
+import { dailySpec, cleanName, funName, showUnlock } from './modes.js';
+import { lastEval, evalDaysLeft, SKILL_COLORS, showReport, levelName } from './evaluation.js';
 import { go } from './router.js';
 
-const CALLSIGNS = ['GHOST', 'RAPTOR', 'FALCON', 'NOMAD', 'TALON', 'ECHO', 'BLAZE', 'COMET', 'ONYX', 'SABLE', 'DRIFT', 'JINX', 'RANGER', 'HALO', 'VECTOR', 'ORBIT', 'SPARROW', 'KESTREL', 'STATIC', 'NOVA', 'RIPTIDE', 'CIPHER', 'MIRAGE', 'ARROW'];
-
-/* ---------------- Studio intro ---------------- */
+/* ---------------- Studio intro (short, skippable from the first frame) ---------------- */
 export async function studioIntro() {
   // Make sure the logo is decoded before the timeline starts (slow networks), but never wait > 2.5s.
   const img = new Image(); img.src = 'assets/brand/topgun-intro.png';
@@ -31,246 +31,181 @@ export async function studioIntro() {
     const end = () => {
       if (done) return; done = true;
       intro.classList.add('out');
-      setTimeout(() => { intro.remove(); resolve(); }, 600);
+      setTimeout(() => { intro.remove(); resolve(); }, 450);
     };
-    intro.addEventListener('click', end);
-    setTimeout(end, reduceMotion() ? 1200 : 3300);
+    intro.addEventListener('pointerdown', () => { unlockAudio(); end(); });
+    setTimeout(end, reduceMotion() ? 1000 : 2500);
   });
 }
 
-/* ---------------- Title ---------------- */
-export function titleScreen() {
-  const s = mount(`
-    <div class="logo-hero eagle-in"><img src="assets/brand/title-eagle.png" alt=""></div>
-    <div class="wordmark">EYES <b>ON</b></div>
-    <p class="tag mt12" style="letter-spacing:.2em;font-family:var(--display);text-transform:uppercase;font-size:13px">${esc(APP.tagline)}</p>
-    <div class="tap">TAP TO START</div>
-    <p class="note" style="position:absolute;bottom:calc(14px + var(--safe-bot));left:0;right:0">${esc(APP.studio)} · v${APP.version}</p>`, { cls: 'title-screen' });
-  const start = () => {
-    unlockAudio(); sfx.boom(); haptic('heavy');
-    if (!P().onboarded) go('onboard'); else go('hq');
-  };
-  s.addEventListener('click', start, { once: true });
+/* ---------------- helpers ---------------- */
+const thumbCache = {};
+function worldThumb(theme) {
+  if (!thumbCache[theme]) thumbCache[theme] = renderScene(generateScene({ seed: 'thumb-' + theme, theme, count: 3, maxPerType: 1 }), { backdropOnly: true });
+  return thumbCache[theme];
+}
+/** A few pictures from the world, so players see what the game looks like before they press Play. */
+function peekIcons(world, k = 4) {
+  const rng = makeRng('peek:' + world.theme + ':' + today());
+  return rng.sample(themeVocabulary(world.theme).filter((o) => !['man', 'woman'].includes(o.id)), k)
+    .map((o) => `<span class="pk">${objectSVG(o.id, o.colorable ? rng.pick(o.colors) : undefined)}</span>`).join('');
+}
+function extraBtn(id, label, icon, badge = '') {
+  return `<button class="extra" data-act="x" data-x="${id}"><span class="ico">${icon}</span>${badge}<span>${esc(label)}</span></button>`;
 }
 
-/* ---------------- Onboarding ---------------- */
-export function onboarding(step = 0) {
-  if (step === 0) {
-    const s = mount(`
-      <div class="spacer"></div>
-      <div class="eyebrow center">Welcome, recruit</div>
-      <h1 class="center mt12">Most people look.<br><span class="gold">Few people see.</span></h1>
-      <p class="center mt16" style="font-size:17px">You get <b style="color:var(--text)">10 seconds</b> with a scene. Then it's gone. How much did you actually notice?</p>
-      <div class="col mt24">
-        <div class="card row"><span style="font-size:26px">👁️</span><div class="grow"><b>Glimpse</b><p class="note">10 seconds. Take it all in.</p></div></div>
-        <div class="card row"><span style="font-size:26px">🧠</span><div class="grow"><b>Recall</b><p class="note">List what you saw, then answer sharp questions.</p></div></div>
-        <div class="card row"><span style="font-size:26px">🦅</span><div class="grow"><b>Rise</b><p class="note">Earn stars, ranks and medals. Reach Eagle Eye.</p></div></div>
-      </div>
-      <div class="spacer"></div>
-      <button class="btn mt24" data-act="next">Choose your callsign</button>`);
-    on(s, { next: () => onboarding(1) });
-    return;
-  }
-  if (step === 1) {
-    const picks = [...CALLSIGNS].sort(() => Math.random() - 0.5).slice(0, 6);
-    let chosen = picks[0];
-    const s = mount(`
-      <div class="eyebrow">Step 1 of 2</div>
-      <h1 class="mt8">Your callsign</h1>
-      <p class="mt8">This is how you'll appear on challenges you send.</p>
-      <input class="text-input mt16" id="cs" maxlength="12" value="${chosen}" autocomplete="off" spellcheck="false">
-      <div class="callsigns">${picks.map((c, i) => `<button data-act="pick" data-v="${c}" class="${i === 0 ? 'on' : ''}">${c}</button>`).join('')}</div>
-      <div class="spacer"></div>
-      <button class="btn mt24" data-act="next">Confirm callsign</button>`);
-    const input = $('#cs', s);
-    on(s, {
-      pick: (b) => { input.value = b.dataset.v; s.querySelectorAll('.callsigns button').forEach((x) => x.classList.toggle('on', x === b)); },
-      next: () => {
-        const v = input.value.toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12);
-        if (v.length < 2) { toast('Callsign needs at least 2 letters.'); return; }
-        update((p) => { p.callsign = v; });
-        onboarding(2);
-      },
-    });
-    return;
-  }
-  const s = mount(`
-    <div class="eyebrow">Step 2 of 2</div>
-    <h1 class="mt8">Find your level, ${esc(P().callsign)}</h1>
-    <p class="mt12" style="font-size:17px">Take the evaluation to see where your observation skills stand today, from Level 1 (Rookie) to Level 10 (Eagle Eye). About 8 minutes.</p>
-    <div class="card mt16"><div class="eyebrow">You'll get</div>
-      <p class="mt8" style="color:var(--text)">A score out of 100 · your level · a 5-skill profile · a personal training plan · a fresh re-evaluation every month to track progress.</p></div>
-    <div class="spacer"></div>
-    <div class="col mt24">
-      <button class="btn" data-act="eval">${ICON.play} Start evaluation</button>
-      <button class="btn ghost" data-act="play">Play a mission first</button>
-    </div>`);
-  on(s, {
-    eval: () => { update((p) => { p.onboarded = true; }); go('evaluation'); },
-    play: () => { update((p) => { p.onboarded = true; }); go('mission', 0); },
-  });
-}
-
-/* ---------------- Base (home) ---------------- */
+/* ---------------- Home ---------------- */
 export function hq() {
   const p = P();
-  const rank = rankFor(p.xp);
-  const streak = liveStreak();
-  const d = dailySpec();
-  const daily = p.daily[today()];
-  const nextIdx = MISSIONS.findIndex((m, i) => missionUnlocked(p, i) && !(p.missions[m.id]?.stars));
-  const mi = nextIdx === -1 ? MISSIONS.length - 1 : nextIdx;
-  const m = MISSIONS[mi];
-  const ev = lastEval();
-  const left = evalDaysLeft();
-  const drill = (id, name, icon, color, best) => `
-    <button class="card tap tile" data-act="drill" data-d="${id}" style="text-align:left">
-      <div class="ico" style="background:${color}22;color:${color}">${icon}</div>
-      <div><h3>${name}</h3><div class="best">${best}</div></div></button>`;
-  const dr = p.drills;
+  const ni = nextLevelIndex(p);
+  const m = MISSIONS[ni];
+  const world = WORLDS[m.world];
+  const doneHere = MISSIONS.filter((x) => x.world === m.world && (p.missions[x.id]?.stars || 0) >= 1).length;
+  const allDone = levelsDone(p) === MISSIONS.length;
+  const first = !p.stats.runs;
+  const showStreak = isUnlocked(p, 'daily');
+  // path: two behind, current, two ahead
+  const lo = Math.max(0, Math.min(ni - 2, MISSIONS.length - 5));
+  const nodes = MISSIONS.slice(lo, lo + 5).map((x) => {
+    const st = p.missions[x.id]?.stars || 0;
+    const cls = x.index === ni && !allDone ? 'cur' : st ? 'done' : missionUnlocked(p, x.index) ? '' : 'locked';
+    return `<button class="node ${cls}" data-act="lvl" data-i="${x.index}" aria-label="Level ${x.number}">${cls === 'locked' ? ICON.lock : x.number}</button>`;
+  }).join('');
+  // extras: what is unlocked, plus one teaser for the next unlock (a near goal)
+  const d = p.daily[today()];
+  const ex = [];
+  if (isUnlocked(p, 'daily')) ex.push(extraBtn('daily', `Daily`, ICON.sun, d?.done ? `<span class="dot done">✓</span>` : '<span class="dot">1</span>'));
+  if (isUnlocked(p, 'eval')) ex.push(extraBtn('eval', 'Eye Test', ICON.eye, p.evalInProgress ? '<span class="dot">!</span>' : (!lastEval() || evalDaysLeft() === 0) ? '<span class="dot">1</span>' : ''));
+  if (isUnlocked(p, 'quick')) ex.push(extraBtn('quick', 'Quick', ICON.bolt));
+  if (isUnlocked(p, 'flicker')) ex.push(extraBtn('flicker', 'Flicker', ICON.flicker));
+  if (isUnlocked(p, 'radar')) ex.push(extraBtn('radar', 'Radar', ICON.radar));
+  if (isUnlocked(p, 'kim')) ex.push(extraBtn('kim', 'What\'s gone?', ICON.kim));
+  const teaser = UNLOCKS.find((u) => !isUnlocked(p, u.id));
+  const TICON = { daily: ICON.sun, quick: ICON.bolt, flicker: ICON.flicker, eval: ICON.eye, radar: ICON.radar, kim: ICON.kim };
+  if (teaser) ex.push(`<div class="extra soon" aria-label="${esc(teaser.name)} unlocks at level ${teaser.at}"><span class="ico">${TICON[teaser.id] || ICON.lock}</span><span class="dot lock">${ICON.lock}</span><span>${esc(teaser.name)} · Lv ${teaser.at}</span></div>`);
+
   const s = mount(`
     <div class="topbar">
-      <div class="avatar"><img src="assets/brand/icon-192.png" alt=""></div>
-      <div class="who"><div class="callsign">${esc(p.callsign || 'RECRUIT')}</div>
-        <div class="eyebrow" style="font-size:11px">${esc(rank.name)}${ev ? ` · LVL ${ev.level}` : ''}</div>
-        <div class="xpbar"><i style="width:${Math.round(rank.pct * 100)}%"></i></div></div>
-      <div class="streak ${playedToday() ? '' : 'cold'}" title="Day streak">${ICON.flame}${streak}</div>
+      <button class="me-btn" data-act="me" aria-label="Me"><img src="assets/brand/icon-192.png" alt=""></button>
+      <div class="grow"></div>
+      ${showStreak ? `<div class="streak ${playedToday() ? '' : 'cold'}" aria-label="Day streak">${ICON.flame}${liveStreak()}</div>` : ''}
+      <span class="pill gold" aria-label="Stars">${ICON.star}${totalStars(p)}</span>
     </div>
-
-    <button class="card tap hero-card" data-act="daily" style="text-align:left;width:100%">
-      <div class="row"><span class="pill gold">DAILY RECON #${d.n}</span><div class="grow"></div>${daily?.done ? '<span class="pill teal">Done</span>' : '<span class="pill">1 attempt</span>'}</div>
-      <h2 class="mt12">${daily?.done ? `You scored ${daily.score}/10` : 'Today\'s scene is live'}</h2>
-      <p class="mt8">${daily?.done ? `<span style="letter-spacing:1px">${daily.grid}</span>` : 'Same scene for every player. Ten seconds. Can you go 10 for 10?'}</p>
-      <div class="row mt12"><div class="grow"></div><span class="btn small">${daily?.done ? 'Share' : 'Play'} ›</span></div>
+    <button class="world-card" data-act="map" aria-label="World map">
+      <div class="pic">${worldThumb(world.theme)}<span class="pill tag">World ${world.id + 1}</span></div>
+      <div class="info"><h2>${esc(world.name)}</h2><div class="wbar"><i style="width:${doneHere * 10}%"></i></div><b>${doneHere}/10</b></div>
     </button>
-
-    <div class="section-title"><h3>Campaign</h3><span class="eyebrow">${totalStars(p)} / 150 ★</span></div>
-    <button class="card tap row" data-act="mission" data-i="${mi}" style="text-align:left;width:100%;border-left:4px solid ${THEATERS[m.theater].color}">
-      <div class="grow"><div class="eyebrow">${esc(THEATERS[m.theater].name)} · Mission ${m.number}</div><h3 class="mt8">${esc(m.title)}</h3><p class="note mt8">${esc(m.brief)}</p></div>
-      <div class="icon-btn" style="background:var(--gold);color:#1b1400;border:0">${ICON.play}</div></button>
-
-    <div class="section-title"><h3>Training</h3><span class="eyebrow">Unlimited</span></div>
-    <div class="tiles">
-      ${drill('glimpse', 'Quick Recon', ICON.glimpse, '#ffb300', dr.glimpse ? `Best ${dr.glimpse.best}/8` : 'Scene + questions')}
-      ${drill('flicker', 'Flicker', ICON.flicker, '#ff7a3c', dr.flicker ? `Best ${dr.flicker.best}/5` : 'Spot the change')}
-      ${drill('radar', 'Radar', ICON.radar, '#00bfa5', dr.radar ? `Best span ${dr.radar.best}` : 'Memory span')}
-      ${drill('kim', 'Kim\'s Game', ICON.kim, '#b06bff', dr.kim ? `Best ${dr.kim.best}/5` : 'What\'s missing?')}
-    </div>
-
-    <div class="section-title"><h3>Evaluation</h3><span class="eyebrow">Monthly</span></div>
-    <button class="card tap row" data-act="eval" style="text-align:left;width:100%">
-      ${ev ? `<div style="width:64px;height:64px;flex:none" class="display gold center"><div style="font-size:36px;line-height:1">${ev.level}</div><div class="eyebrow" style="font-size:9px">LEVEL</div></div>` : '<div style="font-size:34px;width:64px;text-align:center">🎖️</div>'}
-      <div class="grow">${p.evalInProgress ? `<h3>Resume evaluation</h3><p class="note">Round ${p.evalInProgress.round + 1} of 5 is waiting.</p>`
-        : ev ? `<h3>${esc(ev.levelName)} · ${ev.total}/100</h3><p class="note">${left > 0 ? `Next official evaluation in ${left} day${left === 1 ? '' : 's'}` : 'Your monthly re-evaluation is ready'}</p>`
-        : '<h3>Find your level</h3><p class="note">8 minutes · score /100 · 5-skill profile</p>'}</div>${ICON.play}</button>
-    <p class="note center mt24">${esc(APP.studio)}</p>`, { nav: navBar('hq') });
+    <div class="path">${nodes}</div>
+    <div class="spacer"></div>
+    <div class="hello">${mascot(first ? 'wave' : 'idle', 'sm')}<div class="bubble">${first ? 'Look, then remember!' : allDone ? 'You did it all!' : 'Ready?'}</div></div>
+    <div class="peek" aria-hidden="true">${peekIcons(world)}</div>
+    <div class="spacer"></div>
+    <button class="btn huge" data-act="play">${ICON.play} ${allDone ? 'Play again' : `Level ${m.number}`}</button>
+    ${ex.length ? `<div class="extras">${ex.join('')}</div>` : ''}`, { cls: 'home' });
+  s.dataset.calm = '1'; // the service worker may reload into a new version on this screen
+  const unseen = UNLOCKS.filter((u) => isUnlocked(p, u.id) && !p.unlockSeen?.[u.id]);
+  if (unseen.length) later(() => showUnlock(unseen), 600); // unlock cards the player tapped past
   on(s, {
-    daily: () => go('daily'),
-    mission: (b) => go('mission', Number(b.dataset.i)),
-    drill: (b) => go('drill', b.dataset.d),
-    eval: () => go('evaluation'),
+    play: () => { unlockAudio(); go('mission', ni); },
+    lvl: (b) => {
+      const i = Number(b.dataset.i);
+      if (!missionUnlocked(P(), i)) { toast('Win the level before it first'); return; }
+      go('mission', i);
+    },
+    map: () => go('campaign'),
+    me: () => go('record'),
+    x: (b) => {
+      const k = b.dataset.x;
+      if (k === 'daily') go('daily');
+      else if (k === 'eval') go('evaluation');
+      else if (k === 'quick') go('drill', 'glimpse');
+      else go('drill', k);
+    },
   });
-  bindNav();
 }
+export function bindNav() { /* no tab bar in v2 */ }
 
-export function bindNav() {
-  const nav = document.querySelector('.nav');
-  if (!nav) return;
-  on(nav, { nav: (b) => go(b.dataset.to) });
-}
-
-/* ---------------- Campaign map ---------------- */
+/* ---------------- World map ---------------- */
 export function campaign() {
   const p = P();
   const s = mount(`
-    <div class="row"><div class="grow"><div class="eyebrow">Campaign</div><h1 class="mt8">50 missions</h1></div><span class="pill gold" style="font-size:14px">${totalStars(p)}/150 ★</span></div>
-    <p class="mt8">Five theatres. Every mission is a hand-placed scene with a fixed answer key — your questions are reshuffled on every attempt.</p>
-    ${THEATERS.map((th) => {
-      const ms = MISSIONS.filter((m) => m.theater === th.id);
-      const tStars = ms.reduce((a, m) => a + (p.missions[m.id]?.stars || 0), 0);
+    <div class="row"><button class="icon-btn" data-act="back" aria-label="Back">${ICON.back}</button><h1 class="grow">Worlds</h1><span class="pill gold">${ICON.star}${totalStars(p)}/150</span></div>
+    ${WORLDS.map((w) => {
+      const ms = MISSIONS.filter((m) => m.world === w.id);
+      const wStars = ms.reduce((a, m) => a + (p.missions[m.id]?.stars || 0), 0);
       const open = missionUnlocked(p, ms[0].index);
-      return `<div class="theater mt24">
-        <div class="theater-head" style="background:linear-gradient(135deg, ${th.color}, ${th.color}99 60%, #16215a)">
-          <div class="code">${esc(th.code)}</div><h2>${esc(th.name)}</h2><p>${esc(th.blurb)}</p><div class="tstars">${tStars}/30 ★</div></div>
+      return `<div class="theater mt16" style="${open ? '' : 'opacity:.55'}">
+        <div class="theater-head" style="background:${w.color}"><h2>${esc(w.name)}</h2><div class="tstars">${ICON.star}${wStars}/30</div></div>
         <div class="mgrid">${ms.map((m) => {
           const unlocked = missionUnlocked(p, m.index);
           const st = p.missions[m.id]?.stars || 0;
           const isNext = unlocked && !st;
-          return `<button class="mnode ${unlocked ? '' : 'locked'} ${isNext ? 'next' : ''}" data-act="m" data-i="${m.index}" ${unlocked ? '' : 'aria-disabled="true"'}>
-            ${unlocked ? m.number : `<span style="width:18px;height:18px;display:block">${ICON.lock}</span>`}
-            ${unlocked ? `<span class="ms">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</button>`;
-        }).join('')}</div>
-        ${open ? '' : '<p class="note mt8">Clear the previous theatre to unlock.</p>'}</div>`;
-    }).join('')}`, { nav: navBar('campaign') });
+          return `<button class="mnode ${unlocked ? '' : 'locked'} ${isNext ? 'next' : ''}" data-act="m" data-i="${m.index}" aria-label="Level ${m.number}" ${unlocked ? '' : 'aria-disabled="true"'}>
+            ${unlocked ? m.number : `<span>${ICON.lock}</span>`}
+            ${unlocked && st ? `<span class="ms">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</button>`;
+        }).join('')}</div></div>`;
+    }).join('')}`);
   on(s, {
+    back: () => go('hq'),
     m: (b) => {
       const i = Number(b.dataset.i);
-      if (!missionUnlocked(P(), i)) { toast('Earn at least 1 ★ on the previous mission to unlock this one.'); return; }
+      if (!missionUnlocked(P(), i)) { toast('Win the level before it first'); return; }
       go('mission', i);
     },
   });
-  bindNav();
-  setTimeout(() => s.querySelector('.mnode.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
+  setTimeout(() => s.querySelector('.mnode.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350);
 }
 
-/* ---------------- Service record ---------------- */
+/* ---------------- Me ---------------- */
 export function record() {
   const p = P();
-  const rank = rankFor(p.xp);
-  const evs = p.evaluations;
-  const acc = p.stats.questions ? Math.round((p.stats.correct / p.stats.questions) * 100) : 0;
+  const stars = totalStars(p);
+  const title = titleFor(stars);
+  const ev = lastEval();
+  const showBadges = levelsDone(p) >= 10 || Object.keys(p.medals).length > 1;
   const tg = (k, label) => `<div class="toggle"><span>${label}</span><button class="switch ${p.settings[k] ? 'on' : ''}" data-act="set" data-k="${k}" aria-label="${label}"></button></div>`;
   const s = mount(`
-    <div class="eyebrow">Service record</div>
-    <div class="row mt12"><div class="avatar" style="width:64px;height:64px"><img src="assets/brand/icon-192.png" alt=""></div>
-      <div class="grow"><h1>${esc(p.callsign || 'RECRUIT')}</h1><div class="eyebrow mt8">${esc(rank.name)} · ${p.xp.toLocaleString()} XP</div></div>
-      <button class="icon-btn" data-act="rename" aria-label="Change callsign">✎</button></div>
-    <div class="xpbar mt12"><i style="width:${Math.round(rank.pct * 100)}%"></i></div>
-    <p class="note mt8">${rank.next ? `${rank.toNext.toLocaleString()} XP to ${esc(rank.next.name)}` : 'Highest rank.'}</p>
-
+    <div class="row"><button class="icon-btn" data-act="back" aria-label="Back">${ICON.back}</button></div>
+    <div class="row mt12"><div class="me-btn" style="width:68px;height:68px;border-radius:22px"><img src="assets/brand/icon-192.png" alt=""></div>
+      <div class="grow"><h1>${esc(p.callsign || 'You')}</h1><div class="eyebrow mt8">${esc(title.name)}</div></div>
+      <button class="icon-btn" data-act="rename" aria-label="Change name">✎</button></div>
     <div class="statrow mt16">
+      <div class="card stat"><b>${stars}</b><span>Stars</span></div>
       <div class="card stat"><b>${liveStreak()}</b><span>Streak</span></div>
-      <div class="card stat"><b>${p.streak.best}</b><span>Best streak</span></div>
-      <div class="card stat"><b>🧊 ${p.streak.freezes}</b><span>Freezes</span></div>
-      <div class="card stat"><b>${p.stats.runs}</b><span>Runs</span></div>
-      <div class="card stat"><b>${acc}%</b><span>Accuracy</span></div>
-      <div class="card stat"><b>${totalStars(p)}</b><span>Stars</span></div>
+      <div class="card stat"><b>${p.streak.best}</b><span>Best</span></div>
     </div>
-
-    <div class="section-title"><h3>Observation level</h3><span class="eyebrow">${evs.length} evaluation${evs.length === 1 ? '' : 's'}</span></div>
-    ${evs.length ? `<div class="card"><div class="history">${evs.slice(-8).map((e) => `<div class="b" style="height:${Math.max(6, e.total)}%"><span>${e.total}</span><em>${esc(e.date.slice(5))}</em></div>`).join('')}</div><div style="height:18px"></div>
-      <button class="btn ghost small mt12" style="width:100%" data-act="report">Open latest report</button></div>`
-      : '<button class="card tap" data-act="eval" style="width:100%;text-align:left"><b>No evaluation yet</b><p class="note">Find your level in about 8 minutes.</p></button>'}
-
-    <div class="section-title"><h3>Training ratings</h3><span class="eyebrow">Live</span></div>
-    <div class="card"><div class="skillbars">${Object.keys(SKILLS).map((k) => `<div class="skillbar"><div class="lbl"><span>${SKILLS[k].icon} ${SKILLS[k].name}</span><span>${p.rating[k]}</span></div><div class="bar"><i style="width:${p.rating[k]}%;background:${SKILL_COLORS[k]}"></i></div></div>`).join('')}</div>
-      <p class="note mt12">Ratings move with every run. Your official level only changes at an evaluation.</p></div>
-
-    <div class="section-title"><h3>Medals</h3><span class="eyebrow">${Object.keys(p.medals).length}/${MEDALS.length}</span></div>
-    <div class="medals">${MEDALS.map((m) => `<button class="medal ${p.medals[m.id] ? '' : 'locked'}" data-act="medal" data-id="${m.id}"><span class="mi">${m.icon}</span><span class="mn">${esc(m.name)}</span></button>`).join('')}</div>
-
+    ${isUnlocked(p, 'eval') ? `<button class="card tap row mt16" data-act="${ev ? 'report' : 'eval'}" style="text-align:left;width:100%">
+      <div class="display gold" style="font-size:40px;width:56px;text-align:center">${ev ? ev.level : ICON.eye}</div>
+      <div class="grow"><h3>Eye Test</h3><p class="note">${ev ? `${esc(levelName(ev))} · ${ev.total}/100` : 'Find your level'}</p></div>${ICON.play}</button>` : ''}
+    ${p.stats.runs >= 5 ? `<div class="section-title"><h3>Your eyes</h3></div>
+    <div class="card"><div class="skillbars">${Object.keys(SKILLS).map((k) => `<div class="skillbar"><div class="lbl"><span>${SKILLS[k].icon} ${SKILLS[k].name}</span><span>${p.rating[k]}</span></div><div class="bar"><i style="width:${p.rating[k]}%;background:${SKILL_COLORS[k]}"></i></div></div>`).join('')}</div></div>` : ''}
+    ${showBadges ? `<div class="section-title"><h3>Badges</h3><span class="eyebrow">${Object.keys(p.medals).length}/${MEDALS.length}</span></div>
+    <div class="medals">${MEDALS.map((m) => `<button class="medal ${p.medals[m.id] ? '' : 'locked'}" data-act="medal" data-id="${m.id}"><span class="mi">${m.icon}</span><span class="mn">${esc(m.name)}</span></button>`).join('')}</div>` : ''}
     <div class="section-title"><h3>Settings</h3></div>
     <div class="card" style="padding:4px 14px">
-      ${tg('sound', 'Sound effects')}${tg('haptics', 'Vibration')}${tg('cbSafe', 'Colour-blind friendly questions')}${tg('reduceMotion', 'Reduce motion')}
-      <div class="toggle" style="border:0"><span>Reset all progress</span><button class="btn red small" data-act="reset">Reset</button></div>
+      ${tg('sound', 'Sound')}${tg('haptics', 'Vibration')}${tg('cbSafe', 'Colour-blind friendly')}${tg('reduceMotion', 'Less motion')}
+      <div class="toggle" style="border:0"><span>Start over</span><button class="btn ghost small" data-act="reset">Reset</button></div>
     </div>
-    <div class="card mt16"><div class="eyebrow">About</div>
-      <p class="mt8 note">${esc(APP.name)} v${APP.version} by ${esc(APP.studio)}. Inspired by Kim's Game, the observation exercise from Kipling's novel <i>Kim</i> used in scout and military training, and by research on visual memory, change blindness and situational awareness. It's a game that tests and trains how much you notice — practice makes you better at these drills; it is not a medical, clinical or IQ assessment.</p>
-      <p class="mt8 note">Your progress is stored on this device only. Fonts: Chakra Petch (SIL Open Font License).</p></div>`, { nav: navBar('record') });
+    <p class="note center mt16">${esc(APP.name)} v${APP.version} · ${esc(APP.studio)}<br>A game for noticing details. Not a medical or IQ test.<br>Your progress stays on this phone.</p>`);
   on(s, {
+    back: () => go('hq'),
     set: (b) => { const k = b.dataset.k; update((pp) => { pp.settings[k] = !pp.settings[k]; }); b.classList.toggle('on', P().settings[k]); document.documentElement.classList.toggle('reduce-motion', P().settings.reduceMotion); if (k === 'sound' && P().settings.sound) { unlockAudio(); sfx.select(); } },
-    medal: (b) => { const m = MEDALS.find((x) => x.id === b.dataset.id); const got = P().medals[m.id]; toast(`${m.icon} <b>${esc(m.name)}</b> — ${esc(m.desc)}${got ? ' <span class="teal">Earned</span>' : ''}`); },
-    report: () => showReport(lastEval(), evs.length > 1 ? evs[evs.length - 2] : null),
+    medal: (b) => { const m = MEDALS.find((x) => x.id === b.dataset.id); toast(`${m.icon} <b>${esc(m.name)}</b><br><small>${esc(m.desc)}</small>`); },
+    report: () => showReport(lastEval(), P().evaluations.length > 1 ? P().evaluations[P().evaluations.length - 2] : null),
     eval: () => go('evaluation'),
     rename: () => {
-      const mm = modal(`<h2>Change callsign</h2><input class="text-input mt16" id="nc" maxlength="12" value="${esc(P().callsign || '')}"><button class="btn mt16" data-act="ok">Save</button>`);
-      on(mm.el, { ok: () => { const v = $('#nc', mm.el).value.toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12); if (v.length >= 2) { update((pp) => { pp.callsign = v; }); mm.close(); record(); } } });
+      const mm = modal(`<h2 class="center">Your name</h2><input class="text-input mt16" id="nc" maxlength="14" value="${esc(P().callsign || funName())}"><button class="btn mt16" data-act="ok">${ICON.check} Save</button>`);
+      on(mm.el, { ok: () => { const v = cleanName($('#nc', mm.el).value); if (v.length >= 2) { update((pp) => { pp.callsign = v; }); mm.close(); record(); } } });
     },
     reset: () => {
-      const mm = modal(`<h2>Reset everything?</h2><p class="mt8">This permanently deletes your callsign, levels, stars, medals and streak on this device. It cannot be undone.</p>
-        <div class="col mt16"><button class="btn red" data-act="yes">Delete my progress</button><button class="btn ghost" data-act="no">Cancel</button></div>`);
+      const mm = modal(`<h2 class="center">Start over?</h2><p class="center mt8">This deletes your stars, streak and badges on this phone. It can't be undone.</p>
+        <div class="col mt16"><button class="btn" data-act="no">Keep my progress</button><button class="btn red" data-act="yes">Delete everything</button></div>`);
       on(mm.el, { yes: () => { resetAll(); mm.close(); location.hash = ''; location.reload(); }, no: () => mm.close() });
     },
   });
-  bindNav();
 }
+
+/* Legacy route names from v1 (title screen, onboarding) now land on Home. */
+export function titleScreen() { hq(); }
+export function onboarding() { hq(); }
+export { dailySpec };

@@ -413,19 +413,19 @@ ${t}
 </g>`,
   },
   {
-    id: 'helmet', label: 'helmet', plural: 'helmets', synonyms: ['army helmet', 'combat helmet', 'hard hat'],
+    id: 'helmet', label: 'helmet', plural: 'helmets', synonyms: ['bike helmet', 'cycling helmet', 'hard hat'],
     category: 'item', colorable: false, w: 92, h: 66, place: ['table', 'tarp', 'ground'], themes: ['camp', 'kim'],
     draw: () => `<g>
-<path d="M6 48 Q6 6 46 5 Q86 6 86 48 Q86 52 82 54 L10 54 Q6 52 6 48 Z" fill="${MAT.olive}" ${S}/>
-<path d="M8 54 Q8 62 16 62 L76 62 Q84 62 84 54 L82 54 L10 54 Z" fill="${MAT.oliveDark}" ${S}/>
-<path d="M60 8 Q84 14 86 48 Q86 52 82 54 L66 54 Q74 30 60 8 Z" fill="${MAT.oliveDark}"/>
-<path d="M18 28 Q24 14 42 11" fill="none" stroke="#8c9a5a" stroke-width="5" stroke-linecap="round"/>
-<path d="M8 40 Q46 46 84 40" fill="none" stroke="${MAT.oliveDark}" stroke-width="3"/>
+<path d="M6 48 Q6 6 46 5 Q86 6 86 48 Q86 52 82 54 L10 54 Q6 52 6 48 Z" fill="#ef4444" ${S}/>
+<path d="M8 54 Q8 62 16 62 L76 62 Q84 62 84 54 L82 54 L10 54 Z" fill="#b91c1c" ${S}/>
+<path d="M60 8 Q84 14 86 48 Q86 52 82 54 L66 54 Q74 30 60 8 Z" fill="#b91c1c"/>
+<path d="M18 28 Q24 14 42 11" fill="none" stroke="#fca5a5" stroke-width="5" stroke-linecap="round"/>
+<path d="M8 40 Q46 46 84 40" fill="none" stroke="#b91c1c" stroke-width="3"/>
 <circle cx="14" cy="49" r="2.5" fill="${MAT.metal}" ${S2}/><circle cx="78" cy="49" r="2.5" fill="${MAT.metal}" ${S2}/>
 </g>`,
   },
   {
-    id: 'boots', label: 'boots', plural: 'boots', synonyms: ['boot', 'army boots', 'combat boots', 'shoes'],
+    id: 'boots', label: 'boots', plural: 'boots', synonyms: ['boot', 'hiking boots', 'walking boots', 'shoes'],
     category: 'item', colorable: false, w: 118, h: 88, place: ['tarp', 'ground'], themes: ['camp', 'kim'],
     draw: () => {
       const B = '#7a4a26', BD = '#573318', BL = '#a06a3a';

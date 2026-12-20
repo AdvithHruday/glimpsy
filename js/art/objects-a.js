@@ -11,7 +11,7 @@ export const OBJECTS_A = [
   {
     id: 'soldier', label: 'soldier', plural: 'soldiers', synonyms: ['trooper', 'serviceman', 'infantryman'],
     category: 'person', colorable: false, w: 62, h: 152, place: ['ground'],
-    themes: ['camp', 'airbase', 'harbor'],
+    themes: [], // retired from scenes in v2 (friendlier tone)
     draw: (c) => `<g>
 <ellipse cx="22" cy="148" rx="9" ry="4" fill="${INK}"/><ellipse cx="40" cy="148" rx="9" ry="4" fill="${INK}"/>
 <path d="M54 112 L56 40" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M54 112 L56 40" fill="none" stroke="${MAT.steel}" stroke-width="4" stroke-linecap="round"/>
@@ -55,18 +55,18 @@ ${wheel(46, 114, 22)}${wheel(108, 114, 22)}${wheel(196, 114, 22)}
 </g>`,
   },
   {
-    id: 'jeep', label: 'jeep', plural: 'jeeps', synonyms: ['humvee', 'military vehicle', 'army jeep'],
+    id: 'jeep', label: 'jeep', plural: 'jeeps', synonyms: ['safari jeep', 'off-roader', '4x4'],
     category: 'vehicle', colorable: false, w: 172, h: 100, place: ['ground'],
     themes: ['camp', 'airbase'],
     draw: (c) => `<g>
 <circle cx="16" cy="54" r="14" fill="${MAT.tire}" ${S}/><circle cx="16" cy="54" r="6" fill="${MAT.metalDark}" ${S2}/>
-<rect x="30" y="26" width="16" height="24" rx="4" fill="${MAT.oliveDark}" ${S}/>
-<path d="M24 80 L24 46 L100 46 L106 38 L152 40 Q166 42 166 56 L166 80 Z" fill="${MAT.olive}" ${S}/>
-<path d="M25 66 L165 66 L165 79 L25 79 Z" fill="${MAT.oliveDark}"/>
-<path d="M30 52 L96 52" fill="none" stroke="${MAT.khaki}" stroke-width="4" stroke-linecap="round"/>
+<rect x="30" y="26" width="16" height="24" rx="4" fill="#c96f0a" ${S}/>
+<path d="M24 80 L24 46 L100 46 L106 38 L152 40 Q166 42 166 56 L166 80 Z" fill="#f59e0b" ${S}/>
+<path d="M25 66 L165 66 L165 79 L25 79 Z" fill="#c96f0a"/>
+<path d="M30 52 L96 52" fill="none" stroke="#fff1c2" stroke-width="4" stroke-linecap="round"/>
 <path d="M100 46 L108 20 L120 20 L116 46 Z" fill="${MAT.glass}" ${S}/>
 <path d="M126 48 L126 64" fill="none" ${S2}/>
-<path d="M134 52 L138 44 L142 52 L150 52 L144 57 L146 64 L138 59 L130 64 L132 57 L126 52 Z" fill="${MAT.paper}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="138" cy="55" r="6" fill="#fff1c2" stroke="${INK}" stroke-width="1.5"/>
 <rect x="158" y="46" width="10" height="9" rx="2" fill="#ffe9a3" ${S2}/>
 <path d="M164 60 L164 74 M159 60 L159 74" fill="none" ${S2}/>
 <rect x="160" y="72" width="10" height="9" rx="3" fill="${MAT.steel}" ${S2}/>
@@ -171,7 +171,7 @@ ${wheel(34, 112, 14)}${wheel(88, 106, 18)}
   {
     id: 'tank', label: 'tank', plural: 'tanks', synonyms: ['army tank', 'panzer', 'armoured vehicle'],
     category: 'vehicle', colorable: false, w: 222, h: 110, place: ['ground'],
-    themes: ['camp'],
+    themes: [], // retired from scenes in v2
     draw: (c) => `<g>
 <rect x="148" y="28" width="62" height="9" fill="${MAT.oliveDark}" ${S}/>
 <rect x="204" y="25" width="12" height="15" rx="2" fill="${MAT.oliveDark}" ${S}/>

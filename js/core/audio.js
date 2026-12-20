@@ -45,17 +45,18 @@ function noise({ t = 0.2, vol = 0.3, delay = 0, hp = 800, lp = 8000, sweep = nul
 export const sfx = {
   tap: () => tone({ f: 660, t: 0.05, type: 'triangle', vol: 0.12 }),
   select: () => tone({ f: 520, f2: 760, t: 0.08, type: 'triangle', vol: 0.16 }),
-  tick: () => tone({ f: 1200, t: 0.03, type: 'square', vol: 0.05 }),
-  beep: () => tone({ f: 880, t: 0.12, type: 'square', vol: 0.09 }),
+  tick: () => tone({ f: 1046, t: 0.04, type: 'triangle', vol: 0.07 }),
+  beep: () => tone({ f: 784, t: 0.1, type: 'triangle', vol: 0.14 }),
   go: () => { tone({ f: 1320, t: 0.25, type: 'square', vol: 0.1 }); tone({ f: 660, t: 0.25, type: 'triangle', vol: 0.12 }); },
   shutter: () => { noise({ t: 0.05, vol: 0.35, hp: 2000 }); noise({ t: 0.07, vol: 0.25, hp: 1500, delay: 0.06 }); },
-  correct: (combo = 0) => { const b = 660 * Math.pow(1.06, Math.min(combo, 8)); tone({ f: b, t: 0.1, type: 'triangle', vol: 0.2 }); tone({ f: b * 1.5, t: 0.16, type: 'triangle', vol: 0.18, delay: 0.07 }); },
-  wrong: () => { tone({ f: 180, f2: 120, t: 0.22, type: 'sawtooth', vol: 0.08 }); },
+  correct: (combo = 0) => { const b = 660 * Math.pow(2, Math.min(Math.max(combo - 1, 0), 9) / 12); /* up a semitone per streak step */ tone({ f: b, t: 0.1, type: 'triangle', vol: 0.2 }); tone({ f: b * 1.5, t: 0.16, type: 'triangle', vol: 0.18, delay: 0.07 }); },
+  wrong: () => { tone({ f: 330, f2: 247, t: 0.2, type: 'sine', vol: 0.14 }); }, // soft "boop", never a buzzer
   star: (i = 0) => { tone({ f: 880 * Math.pow(1.26, i), t: 0.3, type: 'sine', vol: 0.22 }); tone({ f: 1760 * Math.pow(1.26, i), t: 0.2, type: 'triangle', vol: 0.06, delay: 0.02 }); },
   levelup: () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, t: 0.22, type: 'triangle', vol: 0.18, delay: i * 0.09 })),
   whoosh: () => noise({ t: 0.5, vol: 0.25, hp: 300, lp: 600, sweep: 6000 }),
   boom: () => { tone({ f: 90, f2: 38, t: 0.9, type: 'sine', vol: 0.5 }); noise({ t: 0.6, vol: 0.2, hp: 60, lp: 900, sweep: 120 }); },
   ping: () => { tone({ f: 1400, f2: 1300, t: 0.5, type: 'sine', vol: 0.12 }); },
   blip: () => tone({ f: 980, t: 0.07, type: 'sine', vol: 0.14 }),
-  hide: () => noise({ t: 0.25, vol: 0.18, hp: 400, lp: 3000, sweep: 300 }),
+  hide: () => { tone({ f: 523, f2: 392, t: 0.18, type: 'sine', vol: 0.12 }); },
+  pop: () => tone({ f: 880, f2: 1320, t: 0.09, type: 'sine', vol: 0.16 }),
 };
