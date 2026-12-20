@@ -4,7 +4,7 @@ export const APP = {
   short: 'ApexEye',
   tagline: 'You get 10 seconds.',
   studio: 'TOP GUN PRODUCTIONS',
-  version: '2.0.0',
+  version: '2.1.0',
   url: 'https://advithhruday.github.io/eyes-on/',
 };
 

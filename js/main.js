@@ -1,10 +1,11 @@
 // Boot: routes, intro, deep links, service worker.
+import { APP } from './config.js';
 import { routes, go, consumeSwallowedPop } from './ui/router.js';
 import { currentScreen } from './ui/dom.js';
 import { P, update } from './core/store.js';
 import { UNLOCKS, isUnlocked } from './data/missions.js';
 import { unlockAudio } from './core/audio.js';
-import { studioIntro, titleScreen, onboarding, hq, campaign, record } from './ui/hq.js';
+import { studioIntro, titleScreen, onboarding, hq, campaign, record, games } from './ui/hq.js';
 import { playLevel, dailyIntro, quickRecon, challengeIntro, decodeChallenge } from './ui/modes.js';
 import { flickerDrill, radarDrill, kimDrill } from './ui/drills.js';
 import { evaluationIntro } from './ui/evaluation.js';
@@ -16,6 +17,7 @@ Object.assign(routes, {
   hq,
   campaign,
   record,
+  games,
   mission: (i) => playLevel(i),
   daily: dailyIntro,
   evaluation: evaluationIntro,
@@ -40,6 +42,11 @@ window.addEventListener('popstate', () => {
 });
 
 async function boot() {
+  // Clickjacking guard: GitHub Pages can't send frame-ancestors headers, so refuse to run inside another site's frame.
+  if (window.top !== window.self) {
+    document.getElementById('app').innerHTML = `<p style="padding:24px;font:600 18px system-ui">Open ApexEye in its own tab: <a href="${APP.url}" target="_blank" rel="noopener">ApexEye</a></p>`;
+    return;
+  }
   // v2 has no onboarding: everyone lands on Home with one big Play button.
   if (!P().onboarded) update((p) => { p.onboarded = true; });
   // Features a player already has (e.g. from v1) never get a "New!" card; only future unlocks do.

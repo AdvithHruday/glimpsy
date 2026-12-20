@@ -83,6 +83,7 @@ export const ICON = {
   bolt: `<svg viewBox="0 0 24 24"><path d="M13.5 2L4 13.5h7L9.5 22 20 9.5h-7z" fill="#ffb703" stroke="#e48f00" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
   map: I('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'),
   user: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
+  games: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2.5" fill="#2f7dff"/><rect x="13" y="3" width="8" height="8" rx="2.5" fill="#ffb703"/><rect x="3" y="13" width="8" height="8" rx="2.5" fill="#22c55e"/><rect x="13" y="13" width="8" height="8" rx="2.5" fill="#ff6b5e"/></svg>`,
 };
 
 

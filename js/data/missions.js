@@ -84,14 +84,9 @@ export function easedCount(m, fails) {
 }
 
 /* ---------------- feature unlocks (derived from progress, so old profiles keep what they earned) ---------------- */
-export const UNLOCKS = [
-  { id: 'daily',   at: 3,  name: 'Daily',      icon: 'sun' },
-  { id: 'quick',   at: 10, name: 'Quick play', icon: 'bolt' },
-  { id: 'flicker', at: 10, name: 'Flicker',    icon: 'flicker' },
-  { id: 'eval',    at: 10, name: 'Eye Test',   icon: 'eye' },
-  { id: 'radar',   at: 15, name: 'Radar',      icon: 'radar' },
-  { id: 'kim',     at: 20, name: 'What\'s gone?', icon: 'kim' },
-];
+// Nothing is locked: the Daily, every mini-game and the Eye Test are open from the first visit.
+// (Kept as a list so a future feature can still be earned; empty means isUnlocked() is always true.)
+export const UNLOCKS = [];
 export function isUnlocked(p, id) {
   const u = UNLOCKS.find((x) => x.id === id);
   if (!u) return true;

@@ -63,7 +63,7 @@ export function hq() {
   const doneHere = MISSIONS.filter((x) => x.world === m.world && (p.missions[x.id]?.stars || 0) >= 1).length;
   const allDone = levelsDone(p) === MISSIONS.length;
   const first = !p.stats.runs;
-  const showStreak = isUnlocked(p, 'daily');
+  const showStreak = liveStreak() > 0 || Object.keys(p.daily).length > 0;
   // path: two behind, current, two ahead
   const lo = Math.max(0, Math.min(ni - 2, MISSIONS.length - 5));
   const nodes = MISSIONS.slice(lo, lo + 5).map((x) => {
@@ -75,14 +75,10 @@ export function hq() {
   const d = p.daily[today()];
   const ex = [];
   if (isUnlocked(p, 'daily')) ex.push(extraBtn('daily', `Daily`, ICON.sun, d?.done ? `<span class="dot done">✓</span>` : '<span class="dot">1</span>'));
-  if (isUnlocked(p, 'eval')) ex.push(extraBtn('eval', 'Eye Test', ICON.eye, p.evalInProgress ? '<span class="dot">!</span>' : (!lastEval() || evalDaysLeft() === 0) ? '<span class="dot">1</span>' : ''));
-  if (isUnlocked(p, 'quick')) ex.push(extraBtn('quick', 'Quick', ICON.bolt));
-  if (isUnlocked(p, 'flicker')) ex.push(extraBtn('flicker', 'Flicker', ICON.flicker));
-  if (isUnlocked(p, 'radar')) ex.push(extraBtn('radar', 'Radar', ICON.radar));
-  if (isUnlocked(p, 'kim')) ex.push(extraBtn('kim', 'What\'s gone?', ICON.kim));
+  ex.push(extraBtn('games', 'Games', ICON.games, p.evalInProgress ? '<span class="dot">!</span>' : ''));
   const teaser = UNLOCKS.find((u) => !isUnlocked(p, u.id));
   const TICON = { daily: ICON.sun, quick: ICON.bolt, flicker: ICON.flicker, eval: ICON.eye, radar: ICON.radar, kim: ICON.kim };
-  if (teaser) ex.push(`<div class="extra soon" aria-label="${esc(teaser.name)} unlocks at level ${teaser.at}"><span class="ico">${TICON[teaser.id] || ICON.lock}</span><span class="dot lock">${ICON.lock}</span><span>${esc(teaser.name)} · Lv ${teaser.at}</span></div>`);
+  if (teaser) ex.push(`<button class="extra soon" data-act="soon" aria-label="${esc(teaser.name)} unlocks at level ${teaser.at}"><span class="ico">${TICON[teaser.id] || ICON.lock}</span><span class="dot lock">${ICON.lock}</span><span>${esc(teaser.name)} · Lv ${teaser.at}</span></button>`);
 
   const s = mount(`
     <div class="topbar">
@@ -114,9 +110,11 @@ export function hq() {
     },
     map: () => go('campaign'),
     me: () => go('record'),
+    soon: () => { if (teaser) toast(`Win level ${teaser.at} to open the ${esc(teaser.name)}!`); },
     x: (b) => {
       const k = b.dataset.x;
       if (k === 'daily') go('daily');
+      else if (k === 'games') go('games');
       else if (k === 'eval') go('evaluation');
       else if (k === 'quick') go('drill', 'glimpse');
       else go('drill', k);
@@ -124,6 +122,30 @@ export function hq() {
   });
 }
 export function bindNav() { /* no tab bar in v2 */ }
+
+/* ---------------- Games: every mini-game, open from the start ---------------- */
+export const GAMES = [
+  { id: 'quick',   name: 'Quick play',   icon: 'bolt',    line: 'Look, then answer.',        best: (p) => p.drills.glimpse?.best },
+  { id: 'flicker', name: 'Flicker',      icon: 'flicker', line: 'Spot what changes.',        best: (p) => p.drills.flicker?.best },
+  { id: 'radar',   name: 'Radar',        icon: 'radar',   line: 'Remember the lights.',      best: (p) => p.drills.radar?.best },
+  { id: 'kim',     name: "What's gone?", icon: 'kim',     line: 'One thing vanishes.',       best: (p) => p.drills.kim?.best },
+  { id: 'eval',    name: 'Eye Test',     icon: 'eye',     line: 'Your level, 1 to 10.',      best: () => lastEval()?.level },
+];
+export function games() {
+  const p = P();
+  const s = mount(`
+    <div class="row"><button class="icon-btn" data-act="back" aria-label="Back">${ICON.back}</button><h1 class="grow">Games</h1></div>
+    <div class="games mt16">${GAMES.map((g) => {
+      const b = g.best(p);
+      const dot = g.id === 'eval' && p.evalInProgress ? '<span class="dot">!</span>' : '';
+      return `<button class="game-card" data-act="x" data-x="${g.id}"><span class="gi">${ICON[g.icon]}</span>${dot}
+        <b>${esc(g.name)}</b><span class="gl">${esc(g.line)}</span>${b ? `<span class="pill gold gb">${g.id === 'eval' ? 'Level' : 'Best'} ${b}</span>` : ''}</button>`;
+    }).join('')}</div>`, { cls: 'games-screen' });
+  on(s, {
+    back: () => go('hq'),
+    x: (b) => { unlockAudio(); const k = b.dataset.x; if (k === 'eval') go('evaluation'); else if (k === 'quick') go('drill', 'glimpse'); else go('drill', k); },
+  });
+}
 
 /* ---------------- World map ---------------- */
 export function campaign() {

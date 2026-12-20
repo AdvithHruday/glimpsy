@@ -55,7 +55,7 @@ export function evaluationIntro() {
       ${l ? '<button class="link" data-act="report">Last result</button>' : ''}
     </div>`);
   on(s, {
-    back: () => go('hq'),
+    back: () => go('games'),
     start: () => startEval(false),
     practice: () => startEval(true),
     resume: () => { update((p) => { p.evalInProgress.tries = (p.evalInProgress.tries || 0) + 1; }); runEval(); },
@@ -92,17 +92,17 @@ async function runEval() {
 
   while (st() && st().round < ROUNDS.length) {
     const i = st().round;
-    if (!(await interstitial(i))) return go('hq');
+    if (!(await interstitial(i))) return go('games');
     const key = ROUNDS[i].key;
     const label = `Round ${i + 1}/5`;
     if (key === 'recon') {
       const scene = generateScene({ seed: seed + ':r1', theme: themesA[0], count: 10, maxPerType: 1 });
       await glimpse(scene, { ms: TUNING.glimpseMs, headline: label });
       const rec = await pickSeen(scene, { seed: seed + ':seen', cells: 9 });
-      if (!rec) return go('hq');
+      if (!rec) return go('games');
       const qs = buildQuestions(scene, { n: 5, seed: seed + ':q1', focus: missedTypes(scene, rec), avoid: rec.lures, cbSafe: P().settings.cbSafe, mix: { color: 3, number: 1, count: 1 } });
       const ans = await askQuestions(scene, qs, { feedback: 'deferred' });
-      if (!ans) return go('hq');
+      if (!ans) return go('games');
       saveRound(key, { recall: recallScore(rec), hits: rec.hits.size, total: rec.total, intrusions: rec.intrusions.length, dontKnow: rec.dontKnow,
         answers: ans.map((a) => ({ correct: a.correct, sure: a.sure })) });
     } else if (key === 'layout') {
@@ -110,22 +110,22 @@ async function runEval() {
       await glimpse(scene, { ms: TUNING.glimpseMs, headline: label });
       const qs = buildQuestions(scene, { n: 5, seed: seed + ':q2', cbSafe: P().settings.cbSafe, mix: { locate: 3, leftOf: 2 } });
       const ans = await askQuestions(scene, qs, { feedback: 'deferred' });
-      if (!ans) return go('hq');
+      if (!ans) return go('games');
       saveRound(key, { answers: ans.map((a) => ({ correct: a.correct, sure: a.sure })) });
     } else if (key === 'trick') {
       const scene = generateScene({ seed: seed + ':r3', theme: themesB[1], count: 9, maxPerType: 1 });
       await glimpse(scene, { ms: TUNING.glimpseMs, headline: label });
       const qs = buildQuestions(scene, { n: 6, seed: seed + ':q3', mix: { yes: 3, no: 3 }, fallbacks: ['presence'] });
       const ans = await askQuestions(scene, qs, { feedback: 'deferred' });
-      if (!ans) return go('hq');
+      if (!ans) return go('games');
       saveRound(key, { answers: ans.map((a) => ({ correct: a.correct, sure: a.sure, present: a.q.present })) });
     } else if (key === 'flicker') {
       const tr = await runFlicker({ trials: 3, count: 9, label, evalMode: true, seedBase: seed + ':fl' });
-      if (!tr) return go('hq');
+      if (!tr) return go('games');
       saveRound(key, { trials: tr.map((t) => ({ found: t.found, ms: Math.round(t.ms) })) });
     } else if (key === 'radar') {
       const r = await runRadar({ label, start: 3 });
-      if (!r) return go('hq');
+      if (!r) return go('games');
       saveRound(key, { span: r.span });
     }
   }

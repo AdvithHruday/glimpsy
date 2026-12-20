@@ -95,7 +95,7 @@ function results(o) {
   const wb = o.worldBar;
   const from = wb ? Math.round(((wb.done - (wb.gained ? 1 : 0)) / wb.of) * 100) : 0;
   const s = mount(`
-    <div class="row"><button class="icon-btn" data-act="home" aria-label="Home">${ICON.home}</button><div class="grow"></div><span class="pill blue">${esc(o.label)}</span></div>
+    <div class="row"><button class="icon-btn" data-act="home" aria-label="${o.homeTo === 'games' ? 'Back to games' : 'Home'}">${o.homeTo === 'games' ? ICON.back : ICON.home}</button><div class="grow"></div><span class="pill blue">${esc(o.label)}</span></div>
     <div class="result-hero mt12">
       ${mascot(pose, 'lg')}
       <h1>${esc(head)}</h1>
@@ -116,7 +116,7 @@ function results(o) {
   if (failed) sfx.wrong(); else sfx.levelup();
   on(s, {
     primary: o.primary.act,
-    home: () => go('hq'),
+    home: () => go(o.homeTo || 'hq'),
     replay: () => o.replay?.(),
     challenge: () => shareChallenge(o.challenge, o.correct, o.total),
   });
@@ -238,9 +238,10 @@ function encodeChallenge(c, score, total) {
 export function decodeChallenge(str) {
   try {
     const o = JSON.parse(decodeURIComponent(escape(atob(str))));
-    if (!o.s || !o.t || !THEME_MAP[String(o.t)] || String(o.t) === 'kim') return null; // only real scene themes
-    return { seed: String(o.s).slice(0, 80), theme: String(o.t), count: Math.max(3, Math.min(14, Number(o.c) || 8)),
-      maxPerType: Math.max(1, Math.min(2, Number(o.m) || 1)), score: Math.max(0, Math.min(10, Math.round(Number(o.sc)) || 0)), total: Math.max(1, Math.min(10, Math.round(Number(o.of)) || 6)),
+    if (!o || typeof o !== 'object' || !o.s || !o.t || !Object.prototype.hasOwnProperty.call(THEME_MAP, String(o.t)) || String(o.t) === 'kim') return null; // only real scene themes
+    const total = Math.max(1, Math.min(10, Math.round(Number(o.of)) || 6));
+    return { seed: String(o.s).slice(0, 80), theme: String(o.t), count: Math.max(3, Math.min(14, Math.round(Number(o.c)) || 8)),
+      maxPerType: Math.max(1, Math.min(2, Math.round(Number(o.m)) || 1)), score: Math.max(0, Math.min(total, Math.round(Number(o.sc)) || 0)), total,
       from: cleanName(o.n) || 'A friend', label: String(o.l || 'Challenge').slice(0, 40) };
   } catch { return null; }
 }
@@ -307,12 +308,12 @@ export async function quickRecon() {
   await glimpse(scene, { ms: TUNING.glimpseMs, headline: 'Quick play' });
   const qs = buildQuestions(scene, { n: 6, seed: seed + ':q', cbSafe: p.settings.cbSafe });
   const answers = await askQuestions(scene, qs, { feedback: 'instant' });
-  if (!answers) return go('hq');
+  if (!answers) return go('games');
   const correct = answers.filter((a) => a.correct).length;
   updateRatings(answers, null);
   update((pp) => { const d = pp.drills.glimpse || (pp.drills.glimpse = { best: 0, plays: 0 }); d.plays++; d.best = Math.max(d.best, correct); });
   const res = applyRun({ xp: xpFor(answers, null), correct, total: answers.length, ...trickStats(answers) });
-  results({ label: 'Quick play', correct, total: answers.length, answers, res,
+  results({ label: 'Quick play', homeTo: 'games', correct, total: answers.length, answers, res,
     headline: correct === answers.length ? 'Perfect!' : correct >= 3 ? 'Nice one!' : 'Good try!',
     primary: { label: 'Again', icon: ICON.replay, act: () => quickRecon() },
     challenge: { seed, theme, count, maxPerType: mpt, label: 'Quick play' } });

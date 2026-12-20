@@ -40,10 +40,34 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blank();
     const p = JSON.parse(raw);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return blank();
     const b = blank();
-    return { ...b, ...p, settings: { ...b.settings, ...p.settings }, streak: { ...b.streak, ...p.streak },
-      rating: { ...b.rating, ...p.rating }, stats: { ...b.stats, ...p.stats } };
+    return clean({ ...b, ...p, settings: { ...b.settings, ...p.settings }, streak: { ...b.streak, ...p.streak },
+      rating: { ...b.rating, ...p.rating }, stats: { ...b.stats, ...p.stats } }, b);
   } catch { return blank(); }
+}
+
+/** A saved profile is data, never markup: coerce the values the UI prints so a corrupted or edited save can't inject HTML. */
+// (function declarations, not consts: load() runs at module start, before any const below exists)
+function num(v, lo, hi, d = lo) { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; }
+function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+function clean(p, b) {
+  for (const k of ['missions', 'daily', 'drills', 'medals', 'activity']) p[k] = obj(p[k]);
+  p.seen = Array.isArray(p.seen) ? p.seen.slice(-200) : [];
+  p.evaluations = Array.isArray(p.evaluations) ? p.evaluations.filter((e) => e && typeof e === 'object').map((e) => ({
+    ...e, level: num(e.level, 1, 10, 1), total: num(e.total, 0, 100, 0), date: String(e.date || '').slice(0, 10),
+    skills: Object.fromEntries(Object.keys(p.rating).map((k) => [k, num(e.skills?.[k], 0, 20, 0)])),
+  })) : [];
+  for (const [d, r] of Object.entries(p.daily)) {
+    if (!r || typeof r !== 'object') { delete p.daily[d]; continue; }
+    r.score = num(r.score, 0, 20, 0); if ('total' in r) r.total = num(r.total, 1, 20, 6);
+    if (typeof r.grid === 'string') r.grid = [...r.grid].filter((ch) => /[\u{1F7E5}\u{1F7E9}\u2B1C\u2B1B\uFE0F]/u.test(ch)).slice(0, 60).join('');
+  }
+  for (const m of Object.values(p.missions)) if (m && typeof m === 'object') { m.stars = num(m.stars, 0, 3, 0); m.best = num(m.best, 0, 20, 0); }
+  for (const k of Object.keys(p.rating)) p.rating[k] = num(p.rating[k], 0, 100, 50);
+  p.xp = num(p.xp, 0, 1e9, 0);
+  p.callsign = p.callsign == null ? null : String(p.callsign).slice(0, 14);
+  return p;
 }
 
 export function save() {

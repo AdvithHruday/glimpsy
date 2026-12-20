@@ -3,9 +3,17 @@ import { clearFx } from '../core/fx.js';
 export const routes = {};
 
 // History: off Base we keep exactly one extra entry so the Android/browser Back button is handled in-game.
-let swallowPop = false;
-export function consumeSwallowedPop() { const s = swallowPop; swallowPop = false; return s; }
+// Going Home calls history.back(), which lands a moment later. If the player taps into a game before it lands,
+// re-arm once it does, or the phone's Back button would leave the app instead of asking "Stop playing?".
+let swallowPop = false, rearm = false;
+export function consumeSwallowedPop() {
+  if (!swallowPop) return false;
+  swallowPop = false;
+  if (rearm) { rearm = false; history.pushState({ eyes: 1 }, ''); }
+  return true;
+}
 function syncHistory(name) {
+  if (swallowPop) { rearm = name !== 'hq' && name !== 'title' && name !== 'onboard'; return; }
   const armed = !!history.state?.eyes;
   if (name === 'hq') { if (armed) { swallowPop = true; history.back(); } }
   else if (name !== 'title' && name !== 'onboard' && !armed) history.pushState({ eyes: 1 }, '');

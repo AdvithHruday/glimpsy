@@ -98,7 +98,7 @@ export async function flickerDrill() {
   const p = P();
   const count = Math.round(6 + (p.rating.change / 100) * 7);
   const res = await runFlicker({ trials: 5, count, label: 'Flicker' });
-  if (!res) return go('hq');
+  if (!res) return go('games');
   const found = res.filter((r) => r.found);
   const avgMs = found.length ? found.reduce((s, r) => s + r.ms, 0) / found.length : null;
   const fastest = found.length ? Math.min(...found.map((r) => r.ms)) : null;
@@ -188,7 +188,7 @@ export async function radarDrill() {
   const p = P();
   const start = Math.max(3, Math.min(5, (p.drills.radar?.best || 3) - 1));
   const r = await runRadar({ start });
-  if (!r) return go('hq');
+  if (!r) return go('games');
   const prevBest = p.drills.radar?.best || 0;
   update((pp) => {
     const d = pp.drills.radar || (pp.drills.radar = { best: 0, plays: 0 });
@@ -217,7 +217,7 @@ export async function kimDrill() {
     const seed = `${seedBase}:${r}`;
     const scene = generateScene({ seed, theme: 'kim', count, maxPerType: 1 });
     const res = await kimRound(scene, seed, { n: r + 1, of: rounds });
-    if (res === null) return go('hq');
+    if (res === null) return go('games');
     log.push(res); if (res.correct) correct++;
   }
   update((pp) => {
@@ -285,7 +285,7 @@ function kimRound(scene, seed, { n, of }) {
 /* ======================= shared drill debrief ======================= */
 function drillDebrief({ title, big, sub, stats, res, again, perfect, note }) {
   const s = mount(`
-    <div class="row"><button class="icon-btn" data-act="home" aria-label="Home">${ICON.home}</button><div class="grow"></div><span class="pill blue">${esc(title)}</span></div>
+    <div class="row"><button class="icon-btn" data-act="home" aria-label="Back to games">${ICON.back}</button><div class="grow"></div><span class="pill blue">${esc(title)}</span></div>
     <div class="result-hero mt12">${mascot(perfect ? 'cheer' : 'wow', 'lg')}
       ${perfect ? `<div class="pill gold mt8">${perfect === 'best' ? 'New best!' : 'Perfect!'}</div>` : ''}
       <div class="big-score mt8">${big}</div><p style="font-size:18px;font-weight:800">${esc(sub)}</p></div>
@@ -296,5 +296,5 @@ function drillDebrief({ title, big, sub, stats, res, again, perfect, note }) {
   if (perfect) confetti();
   sfx.levelup();
   celebrate(res);
-  on(s, { again: () => again(), home: () => go('hq') });
+  on(s, { again: () => again(), home: () => go('games') });
 }
