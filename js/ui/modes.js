@@ -15,6 +15,8 @@ import { glimpse, askQuestions, reviewHtml } from './run.js';
 import { mascot } from './mascot.js';
 import { applyRun, celebrate } from './rewards.js';
 import { go } from './router.js';
+import { showMiss } from './miss.js';
+import { prepareCard, shareCard } from './sharecard.js';
 
 const SCENE_THEMES = ['market', 'street', 'airbase', 'harbor', 'camp', 'safehouse'];
 
@@ -58,7 +60,9 @@ export async function playLevel(idx) {
   const scene = generateScene({ seed: m.seed, theme: m.theme, count, maxPerType: m.maxPerType });
   const unlockedBefore = UNLOCKS.filter((u) => isUnlocked(P(), u.id)).map((u) => u.id);
   await glimpse(scene, { ms: TUNING.glimpseMs, headline: idx === 0 && !prev.plays ? 'Look closely!' : `Level ${m.number}` });
-  const qs = buildQuestions(scene, { n: m.n, seed: `${m.seed}:a${(prev.plays || 0) + 1}:${freshSeed()}`, mix: m.mix, fallbacks: m.fallbacks, cbSafe: P().settings.cbSafe });
+  const qspec = { seed: `${m.seed}:a${(prev.plays || 0) + 1}:${freshSeed()}`, n: m.n, mix: m.mix, fallbacks: m.fallbacks };
+  const cb = !!P().settings.cbSafe;
+  const qs = buildQuestions(scene, { ...qspec, cbSafe: cb });
   const answers = await askQuestions(scene, qs, { feedback: 'instant' });
   if (!answers) return go('hq');
   const correct = answers.filter((a) => a.correct).length;
@@ -71,6 +75,7 @@ export async function playLevel(idx) {
   const worldDone = stars >= 1 && m.number % 10 === 0 && !prev.stars;
   const unlockedNow = UNLOCKS.filter((u) => isUnlocked(P(), u.id) && !unlockedBefore.includes(u.id));
   const last = idx === MISSIONS.length - 1;
+  await showMiss(scene, answers); // progress is already saved above
   results({
     label: `Level ${m.number}`, correct, total: answers.length, stars, answers, res,
     worldBar: { name: world.name, color: world.color, done: levelsDoneIn(m.world), of: 10, gained: stars >= 1 && !prev.stars },
@@ -79,7 +84,7 @@ export async function playLevel(idx) {
       ? (last ? { label: 'Home', icon: ICON.home, act: () => go('hq') } : { label: 'Next', icon: ICON.play, act: () => playLevel(idx + 1) })
       : { label: 'Try again', icon: ICON.replay, act: () => playLevel(idx) },
     replay: stars >= 1 ? () => playLevel(idx) : null,
-    challenge: { seed: m.seed, theme: m.theme, count, maxPerType: m.maxPerType, label: `Level ${m.number}` },
+    challenge: { seed: m.seed, theme: m.theme, count, maxPerType: m.maxPerType, label: `Level ${m.number}`, q: qspec, cb }, scene,
     unlocked: unlockedNow,
   });
 }
@@ -108,17 +113,20 @@ function results(o) {
     <button class="btn huge mt16" data-act="primary">${o.primary.icon || ''} ${esc(o.primary.label)}</button>
     <div class="actions-row">
       ${o.replay ? `<button class="icon-btn" data-act="replay" aria-label="Play again">${ICON.replay}</button>` : ''}
-      ${o.challenge ? `<button class="icon-btn" data-act="challenge" aria-label="Challenge a friend">${ICON.share}</button>` : ''}
+      ${o.challenge && !o.hideChallengeBtn ? `<button class="icon-btn" data-act="challenge" aria-label="Challenge a friend">${ICON.share}</button>` : ''}
     </div>
     <details class="answers"><summary>See answers</summary>${reviewHtml(o.answers)}</details>`, { cls: 'results' });
+  const card = o.challenge ? prepareCard({ score: o.correct, total: o.total, label: o.challenge.label, scene: o.scene })
+    : o.daily ? prepareCard({ score: o.correct, total: o.total, label: o.label, scene: o.scene, grid: o.daily.grid }) : null;
+  if (card) s.dataset.card = '1';
   if (wb) later(() => { const f = $('#wfill', s); if (f) f.style.width = `${Math.round((wb.done / wb.of) * 100)}%`; }, 500);
   if (o.stars !== undefined) revealStars(s, o.stars).then(() => afterReveal(o)); else afterReveal(o);
   if (failed) sfx.wrong(); else sfx.levelup();
   on(s, {
-    primary: o.primary.act,
+    primary: () => o.primary.act(card),
     home: () => go(o.homeTo || 'hq'),
     replay: () => o.replay?.(),
-    challenge: () => shareChallenge(o.challenge, o.correct, o.total),
+    challenge: () => shareChallenge(o.challenge, o.correct, o.total, card),
   });
   return s;
 }
@@ -192,10 +200,11 @@ async function playDaily() {
   update((p) => { p.daily[day] = rec; });
   updateRatings(answers, null);
   const res = applyRun({ xp: xpFor(answers, null) + 40, correct, total: answers.length, ...trickStats(answers) });
+  await showMiss(scene, answers); // the Daily result is already saved above
   results({
-    label: `Daily #${d.n}`, correct, total: answers.length, answers, res,
+    label: `Daily #${d.n}`, correct, total: answers.length, answers, res, scene, daily: rec,
     headline: correct === answers.length ? 'Perfect!' : correct >= answers.length / 2 ? 'Nice one!' : 'Good try!',
-    primary: { label: 'Share', icon: ICON.share, act: () => shareDaily(rec, d) },
+    primary: { label: 'Share', icon: ICON.share, act: (card) => shareDaily(rec, d, card) },
     extraHtml: `<div class="card mt12 center"><div class="emojigrid">${grid}</div><p class="note">Next picture in <b>${untilMidnight()}</b></p></div>`,
   });
   if (correct === answers.length) confetti();
@@ -217,12 +226,15 @@ function dailyResult(rec, d) {
     <div class="card mt16 center"><p>Next picture in</p><div class="display" style="font-size:34px">${untilMidnight()}</div></div>
     <div class="spacer"></div>
     <button class="btn huge" data-act="share">${ICON.share} Share</button>`);
-  on(s, { back: () => go('hq'), share: () => shareDaily(rec, d) });
+  const scene = generateScene({ seed: d.seed, theme: d.theme, count: d.count, maxPerType: d.maxPerType });
+  const card = prepareCard({ score: rec.score, total, label: `Daily #${d.n}`, scene, grid: rec.grid });
+  on(s, { back: () => go('hq'), share: () => shareDaily(rec, d, card) });
 }
 
-function shareDaily(rec, d) {
+async function shareDaily(rec, d, card) {
   const streak = P().streak.count;
   const text = `${APP.name} · Daily #${d.n}\n👁️ ${rec.score}/${rec.total || 10}\n${rec.grid}${streak > 1 ? `\n🔥 ${streak} days` : ''}\n${APP.url}`;
+  if (card && await shareCard(card, text)) return;
   shareText(text, 'Copied! Paste it anywhere.');
 }
 
@@ -231,8 +243,20 @@ const FUN_NAMES = ['Sunny Owl', 'Quick Fox', 'Happy Hawk', 'Lucky Panda', 'Sharp
 export function funName() { return FUN_NAMES[Math.floor(Math.random() * FUN_NAMES.length)]; }
 export const cleanName = (v) => String(v || '').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
 
+/** The question makers a link may name. Anything else (e.g. "constructor") is dropped. */
+const Q_KINDS = ['color', 'count', 'number', 'presence', 'yes', 'no', 'which', 'spot', 'locate', 'leftOf'];
+// Links made before v3 carry no questions: they get fresh ones with this mix, as before.
+const OLD_LINK_MIX = { spot: 2, color: 2, count: 1, presence: 2, locate: 1, which: 1 };
+const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def; };
+
 function encodeChallenge(c, score, total) {
-  const obj = { s: c.seed, t: c.theme, c: c.count, m: c.maxPerType, sc: score, of: total, n: P().callsign || 'A friend', l: c.label, v: 2 };
+  const obj = { s: c.seed, t: c.theme, c: c.count, m: c.maxPerType, sc: score, of: total, n: P().callsign || 'A friend', l: c.label, v: 3 };
+  if (c.q) { // the exact questions the sender answered: seed, how many, which kinds in which order, fallbacks
+    obj.q = c.q.seed; obj.qn = c.q.n;
+    if (c.q.mix) obj.qm = Object.entries(c.q.mix);
+    if (c.q.fallbacks) obj.qf = c.q.fallbacks;
+    if (c.cb) obj.b = 1;
+  }
   return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/=+$/, '');
 }
 export function decodeChallenge(str) {
@@ -242,8 +266,26 @@ export function decodeChallenge(str) {
     const total = Math.max(1, Math.min(10, Math.round(Number(o.of)) || 6));
     return { seed: String(o.s).slice(0, 80), theme: String(o.t), count: Math.max(3, Math.min(14, Math.round(Number(o.c)) || 8)),
       maxPerType: Math.max(1, Math.min(2, Math.round(Number(o.m)) || 1)), score: Math.max(0, Math.min(total, Math.round(Number(o.sc)) || 0)), total,
-      from: cleanName(o.n) || 'A friend', label: String(o.l || 'Challenge').slice(0, 40) };
+      from: cleanName(o.n) || 'A friend', label: String(o.l || 'Challenge').slice(0, 40), q: decodeQ(o, total), cb: o.b === 1 };
   } catch { return null; }
+}
+/** The question recipe from a link, cleaned: unknown kinds dropped, numbers clamped, sizes capped. null = none. */
+function decodeQ(o, total) {
+  if (typeof o.q !== 'string' || !o.q.trim()) return null;
+  const q = { seed: o.q.slice(0, 120), n: int(o.qn, 1, 10, total) };
+  if (Array.isArray(o.qm)) {
+    const mix = {};
+    for (const pair of o.qm.slice(0, 12)) {
+      if (!Array.isArray(pair) || !Q_KINDS.includes(String(pair[0])) || Object.prototype.hasOwnProperty.call(mix, String(pair[0]))) continue;
+      mix[String(pair[0])] = int(pair[1], 0, 10, 0);
+    }
+    if (Object.keys(mix).length) q.mix = mix;
+  }
+  if (Array.isArray(o.qf)) {
+    const f = o.qf.slice(0, 16).map(String).filter((k) => Q_KINDS.includes(k));
+    if (f.length) q.fallbacks = f;
+  }
+  return q;
 }
 /** Ask for a name only when it is first needed: the first time a player sends a challenge. */
 function withName(then) {
@@ -255,10 +297,12 @@ function withName(then) {
   m.el.querySelector('.mascot').style.margin = '0 auto';
   on(m.el, { ok: () => { const v = cleanName($('#nm', m.el).value) || def; update((p) => { p.callsign = v; }); m.close(); then(); } });
 }
-function shareChallenge(c, score, total) {
-  withName(() => {
+function shareChallenge(c, score, total, card) {
+  withName(async () => {
     const url = `${APP.url}#c=${encodeChallenge(c, score, total)}`;
-    shareText(`I got ${score}/${total} on ${c.label} in ${APP.name}. You get 10 seconds. Can you beat me?\n${url}`, 'Link copied! Send it to a friend.');
+    const text = `I got ${score}/${total} on ${c.label} in ${APP.name}. You get 10 seconds. Can you beat me?\n${url}`;
+    if (card && await shareCard(card, text)) return;
+    shareText(text, 'Link copied! Send it to a friend.');
   });
 }
 
@@ -277,18 +321,22 @@ export function challengeIntro(ch) {
       history.replaceState(null, '', location.pathname);
       const scene = generateScene({ seed: ch.seed, theme: ch.theme, count: ch.count, maxPerType: ch.maxPerType });
       await glimpse(scene, { ms: TUNING.glimpseMs, headline: 'Look closely!' });
-      const qs = buildQuestions(scene, { n: ch.total, seed: ch.seed + ':ch:' + freshSeed(), cbSafe: P().settings.cbSafe,
-        mix: { spot: 2, color: 2, count: 1, presence: 2, locate: 1, which: 1 } });
+      // Same questions as the sender. Colour-blind mode on either side keeps the questions; it only swaps wrong colours.
+      const qspec = ch.q || { seed: ch.seed + ':ch:' + freshSeed(), n: ch.total, mix: OLD_LINK_MIX };
+      const cb = ch.cb || !!P().settings.cbSafe;
+      const qs = buildQuestions(scene, { ...qspec, cbSafe: cb });
       const answers = await askQuestions(scene, qs, { feedback: 'instant' });
       if (!answers) return go('hq');
       const correct = answers.filter((a) => a.correct).length;
       updateRatings(answers, null);
       const res = applyRun({ xp: xpFor(answers, null), correct, total: answers.length, ...trickStats(answers) });
       const won = correct > ch.score;
-      results({ label: 'Challenge', correct, total: answers.length, answers, res,
+      await showMiss(scene, answers);
+      const back = { ...ch, q: qspec, cb }; // "Send it back": same picture, same questions
+      results({ label: 'Challenge', correct, total: answers.length, answers, res, scene, challenge: back, hideChallengeBtn: true,
         headline: won ? 'You won!' : correct === ch.score ? 'It\'s a tie!' : `${ch.from} wins`,
         sub: `You ${correct} · ${ch.from} ${ch.score}`,
-        primary: { label: 'Send it back', icon: ICON.share, act: () => shareChallenge(ch, correct, answers.length) },
+        primary: { label: 'Send it back', icon: ICON.share, act: (card) => shareChallenge(back, correct, answers.length, card) },
         replay: null });
       if (won) confetti();
     },
@@ -306,17 +354,20 @@ export async function quickRecon() {
   const mpt = level > 45 ? 2 : 1;
   const scene = generateScene({ seed, theme, count, maxPerType: mpt });
   await glimpse(scene, { ms: TUNING.glimpseMs, headline: 'Quick play' });
-  const qs = buildQuestions(scene, { n: 6, seed: seed + ':q', cbSafe: p.settings.cbSafe });
+  const qspec = { seed: seed + ':q', n: 6 };
+  const cb = !!p.settings.cbSafe;
+  const qs = buildQuestions(scene, { ...qspec, cbSafe: cb });
   const answers = await askQuestions(scene, qs, { feedback: 'instant' });
   if (!answers) return go('games');
   const correct = answers.filter((a) => a.correct).length;
   updateRatings(answers, null);
   update((pp) => { const d = pp.drills.glimpse || (pp.drills.glimpse = { best: 0, plays: 0 }); d.plays++; d.best = Math.max(d.best, correct); });
   const res = applyRun({ xp: xpFor(answers, null), correct, total: answers.length, ...trickStats(answers) });
-  results({ label: 'Quick play', homeTo: 'games', correct, total: answers.length, answers, res,
+  await showMiss(scene, answers);
+  results({ label: 'Quick play', scene, homeTo: 'games', correct, total: answers.length, answers, res,
     headline: correct === answers.length ? 'Perfect!' : correct >= 3 ? 'Nice one!' : 'Good try!',
     primary: { label: 'Again', icon: ICON.replay, act: () => quickRecon() },
-    challenge: { seed, theme, count, maxPerType: mpt, label: 'Quick play' } });
+    challenge: { seed, theme, count, maxPerType: mpt, label: 'Quick play', q: qspec, cb } });
 }
 
 /* ---------------- sharing ---------------- */

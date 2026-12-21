@@ -1,11 +1,11 @@
 // Single place for name, version and tuning constants.
 export const APP = {
-  name: 'ApexEye',
-  short: 'ApexEye',
+  name: 'Glimpsy',
+  short: 'Glimpsy',
   tagline: 'You get 10 seconds.',
   studio: 'TOP GUN PRODUCTIONS',
-  version: '2.1.0',
-  url: 'https://advithhruday.github.io/eyes-on/',
+  version: '2.2.0',
+  url: 'https://advithhruday.github.io/glimpsy/',
 };
 
 // Test hooks for tools/e2e.mjs — only ever active on a local dev server, never on the live site.

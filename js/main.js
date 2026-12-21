@@ -44,7 +44,7 @@ window.addEventListener('popstate', () => {
 async function boot() {
   // Clickjacking guard: GitHub Pages can't send frame-ancestors headers, so refuse to run inside another site's frame.
   if (window.top !== window.self) {
-    document.getElementById('app').innerHTML = `<p style="padding:24px;font:600 18px system-ui">Open ApexEye in its own tab: <a href="${APP.url}" target="_blank" rel="noopener">ApexEye</a></p>`;
+    document.getElementById('app').innerHTML = `<p style="padding:24px;font:600 18px system-ui">Open Glimpsy in its own tab: <a href="${APP.url}" target="_blank" rel="noopener">Glimpsy</a></p>`;
     return;
   }
   // v2 has no onboarding: everyone lands on Home with one big Play button.
@@ -56,8 +56,10 @@ async function boot() {
   const challenge = m ? decodeChallenge(m[1]) : null;
   let seenIntro = false;
   try { seenIntro = !!sessionStorage.getItem('eyeson.intro'); sessionStorage.setItem('eyeson.intro', '1'); } catch { /* storage blocked: show the intro */ }
-  if (!seenIntro) await studioIntro();
+  // A friend's challenge opens straight away: the studio intro would only stand between them and "Sid got 7/9".
+  // A broken link decodes to null and gets the normal intro, then Home.
   if (challenge) return challengeIntro(challenge);
+  if (!seenIntro) await studioIntro();
   go('hq');
 }
 

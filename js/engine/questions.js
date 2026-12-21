@@ -30,21 +30,22 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (o, n) => (n === 1 ? o.label : o.plural);
 
 /** Colour options: correct + 3 distractors; colour-blind mode never pairs red with green. */
+// The random draws here are the same with or without colour-blind mode, so a friend's challenge (or the Daily)
+// asks the same questions in the same order whatever either player's setting: only the wrong colours differ.
+const CB_CLASH = { red: ['green', 'orange'], green: ['red', 'orange'], orange: ['red', 'green'], blue: ['purple'], purple: ['blue'] };
 function colorOptions(rng, correct, allowed, cbSafe) {
-  let pool = allowed.filter((c) => c !== correct);
-  if (cbSafe) {
-    const clash = { red: ['green', 'orange'], green: ['red', 'orange'], orange: ['red', 'green'], blue: ['purple'], purple: ['blue'] };
-    pool = pool.filter((c) => !(clash[correct] || []).includes(c));
-  }
+  const pool = allowed.filter((c) => c !== correct);
   const picks = rng.sample(pool, 3);
   if (cbSafe) {
-    // also avoid red+green both being distractors
-    if (picks.includes('red') && picks.includes('green')) {
-      const alt = pool.find((c) => !picks.includes(c) && c !== 'red' && c !== 'green');
-      if (alt) picks[picks.indexOf('green')] = alt;
+    const bad = (c, others) => (CB_CLASH[correct] || []).includes(c) || (c === 'green' && others.includes('red')) || (c === 'red' && others.includes('green'));
+    for (let i = 0; i < picks.length; i++) {
+      const others = picks.filter((x, j) => j !== i && x);
+      if (!bad(picks[i], others)) continue;
+      const alt = pool.find((c) => !picks.includes(c) && !bad(c, others));
+      picks[i] = alt || null; // no safe colour left: drop this option
     }
   }
-  return rng.shuffle([correct, ...picks]).map((c) => ({ value: c, label: cap(c), swatch: c }));
+  return rng.shuffle([correct, ...picks]).filter(Boolean).map((c) => ({ value: c, label: cap(c), swatch: c }));
 }
 
 function numberOptions(rng, n, min = 0) {

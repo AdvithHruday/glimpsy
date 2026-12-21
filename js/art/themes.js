@@ -1,4 +1,4 @@
-// Backdrops for ApexEye. 600x800 portrait. Flat layered vector, muted tones, soft outlines,
+// Backdrops for Glimpsy. 600x800 portrait. Flat layered vector, muted tones, soft outlines,
 // so the saturated ink-outlined object stickers pop. No ids/defs/gradients/text.
 import { shade } from './palette.js';
 

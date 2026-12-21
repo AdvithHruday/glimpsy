@@ -187,6 +187,7 @@ export function askQuestions(scene, questions, { feedback = 'instant', confidenc
     const answers = [];
     let i = 0, combo = 0;
     const ghost = renderScene(scene, { backdropOnly: true });
+    if (QA) document.body.dataset.qset = JSON.stringify(questions.map((q) => ({ kind: q.kind, prompt: q.prompt, target: q.target ?? null, answer: String(q.answer), options: q.options.map((o) => String(o.value)) })));
     const s = mount(`
       <div class="qhead"><button class="icon-btn" data-act="quit" aria-label="Quit">${ICON.close}</button>
         <div class="progress"><i style="width:0%"></i></div><div class="combo" id="combo"></div></div>
