@@ -13,6 +13,8 @@ import { mascot } from './mascot.js';
 import { dailySpec, cleanName, funName, showUnlock } from './modes.js';
 import { lastEval, evalDaysLeft, SKILL_COLORS, showReport, levelName } from './evaluation.js';
 import { go } from './router.js';
+import { accountSettingsHtml, accountSettingsHandlers } from './account.js';
+import { signedIn } from '../core/account.js';
 
 /* ---------------- Studio intro (short, skippable from the first frame) ---------------- */
 export async function studioIntro() {
@@ -203,13 +205,15 @@ export function record() {
     <div class="card"><div class="skillbars">${Object.keys(SKILLS).map((k) => `<div class="skillbar"><div class="lbl"><span>${SKILLS[k].icon} ${SKILLS[k].name}</span><span>${p.rating[k]}</span></div><div class="bar"><i style="width:${p.rating[k]}%;background:${SKILL_COLORS[k]}"></i></div></div>`).join('')}</div></div>` : ''}
     ${showBadges ? `<div class="section-title"><h3>Badges</h3><span class="eyebrow">${Object.keys(p.medals).length}/${MEDALS.length}</span></div>
     <div class="medals">${MEDALS.map((m) => `<button class="medal ${p.medals[m.id] ? '' : 'locked'}" data-act="medal" data-id="${m.id}"><span class="mi">${m.icon}</span><span class="mn">${esc(m.name)}</span></button>`).join('')}</div>` : ''}
+    ${accountSettingsHtml()}
     <div class="section-title"><h3>Settings</h3></div>
     <div class="card" style="padding:4px 14px">
       ${tg('sound', 'Sound')}${tg('haptics', 'Vibration')}${tg('cbSafe', 'Colour-blind friendly')}${tg('reduceMotion', 'Less motion')}
       <div class="toggle" style="border:0"><span>Start over</span><button class="btn ghost small" data-act="reset">Reset</button></div>
     </div>
-    <p class="note center mt16">${esc(APP.name)} v${APP.version} · ${esc(APP.studio)}<br>A game for noticing details. Not a medical or IQ test.<br>Your progress stays on this phone.</p>`);
+    <p class="note center mt16">${esc(APP.name)} v${APP.version} · ${esc(APP.studio)}<br>A game for noticing details. Not a medical or IQ test.<br>${signedIn() ? 'Your progress is saved to your Google sign-in.' : 'Your progress stays on this phone.'}</p>`);
   on(s, {
+    ...accountSettingsHandlers(s, record),
     back: () => go('hq'),
     set: (b) => { const k = b.dataset.k; update((pp) => { pp.settings[k] = !pp.settings[k]; }); b.classList.toggle('on', P().settings[k]); document.documentElement.classList.toggle('reduce-motion', P().settings.reduceMotion); if (k === 'sound' && P().settings.sound) { unlockAudio(); sfx.select(); } },
     medal: (b) => { const m = MEDALS.find((x) => x.id === b.dataset.id); toast(`${m.icon} <b>${esc(m.name)}</b><br><small>${esc(m.desc)}</small>`); },

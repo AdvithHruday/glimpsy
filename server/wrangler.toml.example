@@ -1,0 +1,21 @@
+# Copy to wrangler.toml at deploy time. Secrets go in with `wrangler secret put NAME`, never in this file.
+name = "glimpsy-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GAME_ORIGIN = "https://advithhruday.github.io"
+GAME_URL = "https://advithhruday.github.io/glimpsy/"
+API_URL = "https://glimpsy-api.REPLACE.workers.dev"      # this Worker's own URL
+VAPID_SUBJECT = "https://advithhruday.github.io/glimpsy/"
+VAPID_PUBLIC = "REPLACE_WITH_PUBLIC_KEY"                 # from tools/vapid_keys.mjs (public half only)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "glimpsy"
+database_id = "REPLACE_AFTER_d1_create"
+
+[triggers]
+crons = ["0 * * * *"]
+
+# Secrets (wrangler secret put): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, HMAC_KEY, VAPID_PRIVATE_JWK

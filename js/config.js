@@ -21,3 +21,8 @@ export const TUNING = {
   flickerBlankMs: 80,
   flickerMaxMs: 30000,
 };
+
+// Optional accounts (Google sign-in, synced progress, Daily board, reminders). Empty base = all account
+// features stay hidden and the game makes no network calls at all. Set at deploy time, together with the
+// same origin in index.html's CSP connect-src (tools/account_check.mjs checks they match).
+export const API = { base: '' };

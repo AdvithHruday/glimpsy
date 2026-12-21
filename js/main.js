@@ -10,6 +10,7 @@ import { playLevel, dailyIntro, quickRecon, challengeIntro, decodeChallenge } fr
 import { flickerDrill, radarDrill, kimDrill } from './ui/drills.js';
 import { evaluationIntro } from './ui/evaluation.js';
 import { checkMedals } from './ui/rewards.js';
+import { initAccounts } from './ui/account.js';
 
 Object.assign(routes, {
   title: titleScreen,
@@ -58,6 +59,9 @@ async function boot() {
   try { seenIntro = !!sessionStorage.getItem('eyeson.intro'); sessionStorage.setItem('eyeson.intro', '1'); } catch { /* storage blocked: show the intro */ }
   // A friend's challenge opens straight away: the studio intro would only stand between them and "Sid got 7/9".
   // A broken link decodes to null and gets the normal intro, then Home.
+  // Optional account: finish a Google round trip if we just came back from one, then keep progress synced.
+  // Never awaited: play starts at once, whatever the network does.
+  initAccounts().catch(() => {});
   if (challenge) return challengeIntro(challenge);
   if (!seenIntro) await studioIntro();
   go('hq');

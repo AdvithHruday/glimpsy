@@ -17,6 +17,7 @@ import { applyRun, celebrate } from './rewards.js';
 import { go } from './router.js';
 import { showMiss } from './miss.js';
 import { prepareCard, shareCard } from './sharecard.js';
+import { boardButton, openBoard } from './account.js';
 
 const SCENE_THEMES = ['market', 'street', 'airbase', 'harbor', 'camp', 'safehouse'];
 
@@ -127,6 +128,7 @@ function results(o) {
     home: () => go(o.homeTo || 'hq'),
     replay: () => o.replay?.(),
     challenge: () => shareChallenge(o.challenge, o.correct, o.total, card),
+    ...(o.acts || {}),
   });
   return s;
 }
@@ -205,7 +207,8 @@ async function playDaily() {
     label: `Daily #${d.n}`, correct, total: answers.length, answers, res, scene, daily: rec,
     headline: correct === answers.length ? 'Perfect!' : correct >= answers.length / 2 ? 'Nice one!' : 'Good try!',
     primary: { label: 'Share', icon: ICON.share, act: (card) => shareDaily(rec, d, card) },
-    extraHtml: `<div class="card mt12 center"><div class="emojigrid">${grid}</div><p class="note">Next picture in <b>${untilMidnight()}</b></p></div>`,
+    extraHtml: `<div class="card mt12 center"><div class="emojigrid">${grid}</div><p class="note">Next picture in <b>${untilMidnight()}</b></p></div>${boardButton()}`,
+    acts: { board: () => openBoard(rec) },
   });
   if (correct === answers.length) confetti();
 }
@@ -225,10 +228,10 @@ function dailyResult(rec, d) {
       <div class="emojigrid mt8">${esc(rec.grid)}</div></div>
     <div class="card mt16 center"><p>Next picture in</p><div class="display" style="font-size:34px">${untilMidnight()}</div></div>
     <div class="spacer"></div>
-    <button class="btn huge" data-act="share">${ICON.share} Share</button>`);
+    <button class="btn huge" data-act="share">${ICON.share} Share</button>${boardButton()}`);
   const scene = generateScene({ seed: d.seed, theme: d.theme, count: d.count, maxPerType: d.maxPerType });
   const card = prepareCard({ score: rec.score, total, label: `Daily #${d.n}`, scene, grid: rec.grid });
-  on(s, { back: () => go('hq'), share: () => shareDaily(rec, d, card) });
+  on(s, { back: () => go('hq'), share: () => shareDaily(rec, d, card), board: () => openBoard(rec) });
 }
 
 async function shareDaily(rec, d, card) {

@@ -1,4 +1,6 @@
 // Local-first persistence. One versioned profile object in localStorage, saved after every change.
+import { blank } from './profile.js';
+
 const KEY = 'eyeson.profile.v1';
 
 const today = () => dayKey(new Date());
@@ -9,28 +11,6 @@ export function dayKey(d) {
 export function daysBetween(a, b) { // day keys
   const pa = new Date(a + 'T12:00:00'), pb = new Date(b + 'T12:00:00');
   return Math.round((pb - pa) / 86400000);
-}
-
-function blank() {
-  return {
-    v: 1,
-    created: Date.now(),
-    callsign: null,
-    onboarded: false,
-    settings: { sound: true, haptics: true, cbSafe: false, reduceMotion: false },
-    xp: 0,
-    streak: { count: 0, best: 0, last: null, freezes: 1, frozenDays: [] },
-    activity: {},            // dayKey -> number of completed runs
-    evaluations: [],         // [{date, total, level, skills:{...}, calib}]
-    evalInProgress: null,    // resume state for the monthly evaluation
-    missions: {},            // missionId -> {stars, best, plays}
-    daily: {},               // dayKey -> {score, grid, done}
-    drills: {},              // drillId -> {best, plays, last}
-    rating: { memory: 50, detail: 50, spatial: 50, change: 50, discipline: 50 }, // training ratings 0..100
-    medals: {},              // medalId -> timestamp
-    seen: [],                // recent seeds (no-repeat guard)
-    stats: { runs: 0, questions: 0, correct: 0, perfect: 0, flickerBestMs: null, spanBest: 0 },
-  };
 }
 
 let state = load();
@@ -70,12 +50,23 @@ function clean(p, b) {
   return p;
 }
 
+const saveListeners = new Set();
+/** Called after every save (account sync uses this to queue an upload). */
+export function onSave(fn) { saveListeners.add(fn); return () => saveListeners.delete(fn); }
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked — game keeps running */ }
+  for (const fn of saveListeners) { try { fn(state); } catch { /* a listener never breaks a save */ } }
 }
 export const P = () => state;
 export function update(fn) { fn(state); save(); return state; }
 export function resetAll() { state = blank(); save(); }
+/** Swap in a whole profile (a merged copy from the player's account). Goes through the same clean() as a load. */
+export function replaceProfile(p) {
+  const b = blank();
+  state = clean({ ...b, ...p, settings: { ...b.settings, ...p.settings }, streak: { ...b.streak, ...p.streak },
+    rating: { ...b.rating, ...p.rating }, stats: { ...b.stats, ...p.stats } }, b);
+  save();
+}
 
 /** Record a completed run today: activity + streak (with automatic freeze use). Returns streak events. */
 export function markActive() {

@@ -5,6 +5,7 @@ import * as M from '../data/missions.js';
 import { sfx } from '../core/audio.js';
 import { toast, haptic, later } from '../core/fx.js';
 import { esc } from './dom.js';
+import { offerAfterRun } from './account.js';
 
 /**
  * Apply the result of any run. ctx: { xp, correct, total, recallHits, recallIntrusions, trickTotal, trickCorrect }
@@ -53,6 +54,7 @@ export function celebrate(res) {
       delay += 1400;
     }
   }
+  offerAfterRun(delay + 1200); // at most one calm offer (sign-in / install) per visit, only once earned
 }
 
 /** Kept so older call sites compile; XP is no longer shown. */
