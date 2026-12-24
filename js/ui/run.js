@@ -8,6 +8,7 @@ import { sfx } from '../core/audio.js';
 import { haptic, shake, pop, sleep, reduceMotion, clearFx } from '../core/fx.js';
 import { makeRng } from '../core/rng.js';
 import { QA } from '../config.js';
+import { count } from '../core/count.js';
 import { mount, el, esc, on, $, $$, ICON, modal } from './dom.js';
 import { mascot } from './mascot.js';
 
@@ -29,6 +30,7 @@ export async function countdown(root) {
     await sleep(reduceMotion() ? 300 : 560);
   }
   host.remove();
+  count('play'); // every game starts with this countdown
 }
 
 /**
