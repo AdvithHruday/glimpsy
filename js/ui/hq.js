@@ -13,6 +13,8 @@ import { mascot } from './mascot.js';
 import { dailySpec, cleanName, funName, showUnlock } from './modes.js';
 import { lastEval, evalDaysLeft, SKILL_COLORS, showReport, levelName } from './evaluation.js';
 import { go } from './router.js';
+import { COUNT } from '../config.js';
+import { countOff, setCountOff } from '../core/count.js';
 
 /* ---------------- Studio intro (short, skippable from the first frame) ---------------- */
 export async function studioIntro() {
@@ -208,11 +210,19 @@ export function record() {
       ${tg('sound', 'Sound')}${tg('haptics', 'Vibration')}${tg('cbSafe', 'Colour-blind friendly')}${tg('reduceMotion', 'Less motion')}
       <div class="toggle" style="border:0"><span>Start over</span><button class="btn ghost small" data-act="reset">Reset</button></div>
     </div>
-    <p class="note center mt16">${esc(APP.name)} v${APP.version} · ${esc(APP.studio)}<br>A game for noticing details. Not a medical or IQ test.<br>Your progress stays on this phone.</p>`);
+    <p class="note center mt16">${esc(APP.name)} v${APP.version} · ${esc(APP.studio)}<br>A game for noticing details. Not a medical or IQ test.<br>Your progress stays on this phone.${COUNT.url ? '<br>We count visits and rounds, never who you are. <button class="link" style="display:inline;padding:0;font-size:inherit" data-act="counts">What we count</button>' : ''}</p>`);
   on(s, {
     back: () => go('hq'),
     set: (b) => { const k = b.dataset.k; update((pp) => { pp.settings[k] = !pp.settings[k]; }); b.classList.toggle('on', P().settings[k]); document.documentElement.classList.toggle('reduce-motion', P().settings.reduceMotion); if (k === 'sound' && P().settings.sound) { unlockAudio(); sfx.select(); } },
     medal: (b) => { const m = MEDALS.find((x) => x.id === b.dataset.id); toast(`${m.icon} <b>${esc(m.name)}</b><br><small>${esc(m.desc)}</small>`); },
+    counts: () => {
+      const off = countOff();
+      const mm = modal(`<h2 class="center">What we count</h2>
+        <p class="mt8">When someone opens Glimpsy, starts a round, finishes one or sends a challenge, we add 1 to a daily total. We also note which post or app the visit came from.</p>
+        <p class="mt8">No name, no ID, no cookies, nothing about your phone. Your internet address is checked for a moment to stop fake counts, and we never save it.</p>
+        <div class="col mt16"><button class="btn" data-act="no">OK</button><button class="btn ghost" data-act="flip">${off ? 'Count my visits again' : "Don't count me"}</button></div>`);
+      on(mm.el, { no: () => mm.close(), flip: () => { setCountOff(!off); mm.close(); toast(off ? 'Thanks! Your visits count again.' : "Done. This phone isn't counted."); } });
+    },
     report: () => showReport(lastEval(), P().evaluations.length > 1 ? P().evaluations[P().evaluations.length - 2] : null),
     eval: () => go('evaluation'),
     rename: () => {

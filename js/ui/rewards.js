@@ -5,12 +5,14 @@ import * as M from '../data/missions.js';
 import { sfx } from '../core/audio.js';
 import { toast, haptic, later } from '../core/fx.js';
 import { esc } from './dom.js';
+import { count } from '../core/count.js';
 
 /**
  * Apply the result of any run. ctx: { xp, correct, total, recallHits, recallIntrusions, trickTotal, trickCorrect }
  * Returns { xpGained, rankBefore, rankAfter, rankUp, streakEvents, newMedals }
  */
 export function applyRun(ctx) {
+  count('finish');
   const before = rankFor(P().xp);
   const streakEvents = markActive();
   update((p) => {

@@ -17,6 +17,7 @@ import { applyRun, celebrate } from './rewards.js';
 import { go } from './router.js';
 import { showMiss } from './miss.js';
 import { prepareCard, shareCard } from './sharecard.js';
+import { count, visitPost, cleanPost } from '../core/count.js';
 
 const SCENE_THEMES = ['market', 'street', 'airbase', 'harbor', 'camp', 'safehouse'];
 
@@ -233,7 +234,8 @@ function dailyResult(rec, d) {
 
 async function shareDaily(rec, d, card) {
   const streak = P().streak.count;
-  const text = `${APP.name} · Daily #${d.n}\n👁️ ${rec.score}/${rec.total || 10}\n${rec.grid}${streak > 1 ? `\n🔥 ${streak} days` : ''}\n${APP.url}`;
+  const text = `${APP.name} · Daily #${d.n}\n👁️ ${rec.score}/${rec.total || 10}\n${rec.grid}${streak > 1 ? `\n🔥 ${streak} days` : ''}\n${APP.url}?p=${visitPost() || 'daily'}.fr`;
+  count('share');
   if (card && await shareCard(card, text)) return;
   shareText(text, 'Copied! Paste it anywhere.');
 }
@@ -251,6 +253,7 @@ const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number
 
 function encodeChallenge(c, score, total) {
   const obj = { s: c.seed, t: c.theme, c: c.count, m: c.maxPerType, sc: score, of: total, n: P().callsign || 'A friend', l: c.label, v: 3 };
+  if (visitPost()) obj.f = visitPost(); // the post this chain started from: a post's code, never a person's
   if (c.q) { // the exact questions the sender answered: seed, how many, which kinds in which order, fallbacks
     obj.q = c.q.seed; obj.qn = c.q.n;
     if (c.q.mix) obj.qm = Object.entries(c.q.mix);
@@ -266,7 +269,7 @@ export function decodeChallenge(str) {
     const total = Math.max(1, Math.min(10, Math.round(Number(o.of)) || 6));
     return { seed: String(o.s).slice(0, 80), theme: String(o.t), count: Math.max(3, Math.min(14, Math.round(Number(o.c)) || 8)),
       maxPerType: Math.max(1, Math.min(2, Math.round(Number(o.m)) || 1)), score: Math.max(0, Math.min(total, Math.round(Number(o.sc)) || 0)), total,
-      from: cleanName(o.n) || 'A friend', label: String(o.l || 'Challenge').slice(0, 40), q: decodeQ(o, total), cb: o.b === 1 };
+      from: cleanName(o.n) || 'A friend', label: String(o.l || 'Challenge').slice(0, 40), q: decodeQ(o, total), cb: o.b === 1, via: cleanPost(o.f) };
   } catch { return null; }
 }
 /** The question recipe from a link, cleaned: unknown kinds dropped, numbers clamped, sizes capped. null = none. */
@@ -301,6 +304,7 @@ function shareChallenge(c, score, total, card) {
   withName(async () => {
     const url = `${APP.url}#c=${encodeChallenge(c, score, total)}`;
     const text = `I got ${score}/${total} on ${c.label} in ${APP.name}. You get 10 seconds. Can you beat me?\n${url}`;
+    count('share');
     if (card && await shareCard(card, text)) return;
     shareText(text, 'Link copied! Send it to a friend.');
   });

@@ -5,6 +5,7 @@ import { currentScreen } from './ui/dom.js';
 import { P, update } from './core/store.js';
 import { UNLOCKS, isUnlocked } from './data/missions.js';
 import { unlockAudio } from './core/audio.js';
+import { startVisit } from './core/count.js';
 import { studioIntro, titleScreen, onboarding, hq, campaign, record, games } from './ui/hq.js';
 import { playLevel, dailyIntro, quickRecon, challengeIntro, decodeChallenge } from './ui/modes.js';
 import { flickerDrill, radarDrill, kimDrill } from './ui/drills.js';
@@ -54,6 +55,7 @@ async function boot() {
   checkMedals();
   const m = location.hash.match(/#c=([A-Za-z0-9+/_-]+)/);
   const challenge = m ? decodeChallenge(m[1]) : null;
+  startVisit(challenge);
   let seenIntro = false;
   try { seenIntro = !!sessionStorage.getItem('eyeson.intro'); sessionStorage.setItem('eyeson.intro', '1'); } catch { /* storage blocked: show the intro */ }
   // A friend's challenge opens straight away: the studio intro would only stand between them and "Sid got 7/9".
